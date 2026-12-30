@@ -133,6 +133,41 @@ function Range({ d }) {
   );
 }
 
+// A small bar chart of the prices in order (one bar per step or level), so a wrong jump is easy to see.
+function Curve({ d }) {
+  const bot = useBot();
+  const vs = d.boxes.map((p) => bot.get(p));
+  if (!d.boxes.length || vs.every((v) => !has(v))) return null;
+  const hi = Math.max(1, ...vs.filter(has).map(Number));
+  const first = d.kind === 'lanes' ? d.lanes[0].cells[0].name : `${d.unit === 'rank' ? 'Rank' : 'Level'} ${d.lo}`;
+  const last = d.kind === 'lanes' ? d.lanes[d.lanes.length - 1].cells.slice(-1)[0].name : d.hi;
+  return (
+    <div className="mb-4" aria-hidden="true">
+      <div className="flex h-20 items-end gap-0.5 border-b border-line">
+        {vs.map((v, i) => <span key={i} title={`${d.boxes[i].split('.').pop()}: ${has(v) ? '$' + Number(v).toFixed(2) : 'not set'}`}
+          className={`min-h-0.5 flex-1 rounded-t ${has(v) ? 'bg-acc' : 'border-t border-dashed border-line'}`} style={{ height: has(v) ? `${Math.max(3, (Number(v) / hi) * 100)}%` : '14%' }} />)}
+      </div>
+      <div className="mt-1 flex justify-between text-xs text-mut"><span>{first}</span><span>{last}</span></div>
+    </div>
+  );
+}
+
+// "Copy prices from <type>": the same steps in a sister request type (for example Valorant Radiant Boost from Rank Boost).
+function CopyPrices({ d }) {
+  const bot = useBot();
+  const src = d.copyFrom != null ? bot.S.games[d.g]?.categories[d.copyFrom] : null;
+  const [msg, setMsg] = useState('');
+  if (!src) return null;
+  const copy = () => {
+    const step = src.pricing && src.pricing.step;
+    if (!step) return setMsg('Nothing to copy yet.');
+    let n = 0;
+    d.boxes.forEach((p) => { const k = p.split('.').pop(); if (has(step[k])) { bot.set(p, step[k]); n++; } });
+    setMsg(`Copied ${plural(n, 'price')}.`);
+  };
+  return <div className="mb-4 flex items-center gap-3"><Button onClick={copy}>Copy prices from {src.name}</Button>{msg && <span className="text-sm text-mut" role="status">{msg}</span>}</div>;
+}
+
 const EDITORS = { lanes: Lanes, list: List, matrix: Matrix, range: Range };
 
 export function PriceTab({ d, state }) {
@@ -157,6 +192,8 @@ export function PriceTab({ d, state }) {
       {modeSwitch}
       {state.empty > 0 && <div className="mb-4"><Alert tone="info">{plural(state.empty, 'price')} missing. Requests that need {state.empty === 1 ? 'it' : 'them'} are skipped.</Alert></div>}
       <Block title={`Price per ${d.unit}`} help={HOW[d.pick ? 'pick' : d.kind] + (d.type === 'netWins' || d.qty ? ' It is multiplied by the number the buyer asks for.' : '')}>
+        <CopyPrices d={d} />
+        {(d.kind === 'lanes' || d.kind === 'range') && <Curve d={d} />}
         <Editor d={d} />
       </Block>
       <Block title="Adjust">
