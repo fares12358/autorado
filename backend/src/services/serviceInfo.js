@@ -21,7 +21,7 @@ export function describeCategory(S, g, c) {
   const f = FM.formOf(g, c);
   const P = 'games.' + g + '.categories.' + c + '.';
   const pr = P + 'pricing.';
-  const d = { g, c, name: cat.name, game: S.games[g].name, old: cat.type !== 'form', unit: 'step', accept: [], test: [], enabled: !!cat.enabled, type: cat.type || null, qty: !!(f && f.qty), P };
+  const d = { g, c, name: cat.name, game: S.games[g].name, old: cat.type !== 'form', unit: 'step', copyFrom: f && f.copyFrom != null ? String(f.copyFrom) : null, accept: [], test: [], enabled: !!cat.enabled, type: cat.type || null, qty: !!(f && f.qty), P };
   const q = [['solo/duo', 'Ranked Solo/Duo'], ['flex', 'Ranked Flex']];
   const lol = () => { d.accept = [{ label: 'Region', list: 'filters.regions', add: 'pricing.regionAdd', opts: REG }, { label: 'Queue', list: 'filters.queues', opts: q }]; };
   if (cat.type === 'rankLadder') {
