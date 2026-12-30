@@ -1,3 +1,4 @@
+import PricingPage from './pages/dashboard/pricing/PricingPage.jsx';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { adminAuth, userAuth } from './auth/makeAuth.jsx';
 import { AuthFlow } from './components/auth/AuthFlow.jsx';
@@ -36,6 +37,8 @@ function DashboardArea() {
           <Route path="games" element={<BoostGames />} />
           <Route path="games/add" element={<AddGame />} />
           <Route path="games/:g/:c" element={<ServicePage />} />
+          <Route path="items" element={<PricingPage kind="items" />} />
+          <Route path="topups" element={<PricingPage kind="topups" />} />
           <Route path="messages" element={<Messages />} />
           <Route path="alerts" element={<Alerts />} />
           <Route path="activity" element={<Activity />} />
