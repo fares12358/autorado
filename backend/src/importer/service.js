@@ -65,6 +65,15 @@ export function createImporterService(ctx, { fetchImpl, fetchGiven = !!fetchImpl
     return r.token;
   }
 
+  // Real progress of a shop read: the page number and total pages of the seller's list, game by game (0 to 70 percent; the rest is reading the choices).
+  function noteReadPage(r, path, text) {
+    const m = /\/item-management\/offers\?userId=.*?&gameId=(\d+)&pageIndex=(\d+)/.exec(path);
+    if (!m) return;
+    let total = 1; try { total = Math.max(1, Number(JSON.parse(text).totalPages) || 1); } catch { /* keep 1 */ }
+    const games = r.progress.games, gi = Math.max(0, games.indexOf(m[1])), frac = (gi + Math.min(1, Number(m[2]) / total)) / Math.max(1, games.length);
+    r.progress = { ...r.progress, pct: Math.max(r.progress.pct, Math.round(frac * 70)), text: `Reading the items of ${I.GAMES[m[1]] || 'the shop'}: page ${m[2]} of ${total}` };
+  }
+
   async function bot(userId) {
     if (!fetchGiven && cfg.eldoradoMode !== 'real') throw new HttpError(503, 'eldorado_off', 'Eldorado calls are switched off on this server');
     const r = await rt(userId);
@@ -72,7 +81,13 @@ export function createImporterService(ctx, { fetchImpl, fetchGiven = !!fetchImpl
     const user = () => store.findOne('users', { id: userId });
     const storage = {
       get: async (keys) => { const out = {}; for (const k of Array.isArray(keys) ? keys : [keys]) if (k in r.data) out[k] = clone(r.data[k]); return out; },
-      set: async (obj) => { for (const [k, v] of Object.entries(obj)) r.data[k] = clone(v); await persist(userId, r); },
+      set: async (obj) => {
+        for (const [k, v] of Object.entries(obj)) r.data[k] = clone(v);
+        // "Reading the choices of each item… 5 of 40" is the second part of a read: 70 to 100 percent.
+        const m = r.progress && obj.importBusy && /(\d+) of (\d+)/.exec(String(obj.importBusy.text || ''));
+        if (m && Number(m[2]) > 0) r.progress = { ...r.progress, pct: Math.round(70 + 30 * (Number(m[1]) / Number(m[2]))), text: obj.importBusy.text };
+        await persist(userId, r);
+      },
     };
     // The extension's "page" call: { type:'itemsFetch', method, path, headers, body } -> { status, text }
     const send = async (m) => {
@@ -95,6 +110,7 @@ export function createImporterService(ctx, { fetchImpl, fetchGiven = !!fetchImpl
         const res = await doFetch(cfg.eldoradoBase + path, { method, headers, body: m.body });
         const text = await res.text().catch(() => '');
         if (res.status === 401) r.token = null;
+        if (r.progress && method === 'GET') noteReadPage(r, path, text);
         return { status: res.status, text };
       } catch (e) { return { status: 0, text: '', error: String(e?.message || e) }; }
     };
@@ -122,7 +138,13 @@ export function createImporterService(ctx, { fetchImpl, fetchGiven = !!fetchImpl
     I, call, wakeAll,
     bad,
     state: (u) => call(u, 'state'),
-    read: (u, url) => call(u, 'read', { url: String(url || '') }),
+    read: async (u, url) => {
+      const r = await rt(u), user = await store.findOne('users', { id: u }), sp = I.parseShopUrl(String(url || ''));
+      const games = sp && sp.gameId ? [String(sp.gameId)] : Object.keys(I.GAMES).filter((g) => user && gameAllowed(user, g, 'importer'));
+      r.progress = { pct: 0, text: 'Reading the seller shop…', games, at: now() };
+      try { const out = await call(u, 'read', { url: String(url || '') }); return out; } finally { r.progress = null; }
+    },
+    progress: async (u) => { const p = (await rt(u)).progress; return p ? { reading: true, pct: p.pct, text: p.text } : { reading: false }; },
     libraries: (u, gameIds) => call(u, 'libraries', { gameIds: Array.isArray(gameIds) ? gameIds.slice(0, 20) : [] }),
     own: (u) => call(u, 'own'),
     image: (u, file) => call(u, 'image', { dataUrl: String(file?.dataUrl || ''), name: file?.name, mime: file?.mime }),
@@ -137,11 +159,12 @@ export function createImporterService(ctx, { fetchImpl, fetchGiven = !!fetchImpl
       if (e.delivery) I.editDelivery(pick, String(e.delivery));
       const lib = await call(u, 'libraries', { gameIds: [...new Set(rows.map((r) => String(r.gameId)))].slice(0, 20) });
       if (!lib.ok) return lib;
-      let index = {}, ownCount = null;
+      // After the person edits one row the page does not read the store again: it sends back the index it got the last time.
+      let index = input.index && typeof input.index === 'object' && !Array.isArray(input.index) ? input.index : {}, ownCount = null;
       if (input.checkStore !== false) { const own = await call(u, 'own'); if (!own.ok) return own; index = own.index; ownCount = own.count; }
       rows.forEach((r) => { const f = lib.forms[r.gameId]; r.errors = I.validate(r, f); r.warns = I.warnings(r, f); r.blocked = r.errors.length > 0; });
       const dups = I.markDuplicates(rows, index, { same: true });
-      return { ok: true, rows, dups, ownCount, forms: Object.fromEntries(Object.entries(lib.forms).map(([k, f]) => [k, f && { name: f.name }])) };
+      return { ok: true, rows, dups, ownCount, index: input.checkStore !== false ? index : undefined, forms: lib.forms };
     },
     queue: async (u) => (await rt(u)).data.importQueue || { rows: [] },
     log: async (u) => ((await rt(u)).data.importLog || []).slice(0, 100),

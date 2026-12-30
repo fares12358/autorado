@@ -1,17 +1,29 @@
 // Item importer: copy another seller's public items into your store. The server does the reading, checking and the one-by-one publishing (20 s apart).
 import { Toast } from '../../../components/ui/Toast.jsx';
 import { Select } from '../../../components/ui/Select.jsx';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, errorCode } from '../../../api/client.js';
 import { messageFor } from '../../../lib/messages.js';
-import { Alert, Badge, Button, Checkbox, Input, Modal, Seg, SetRow } from '../../../components/ui/index.js';
+import { Alert, Badge, Button, Checkbox, Input, Modal, ProgressBar, Seg, SetRow } from '../../../components/ui/index.js';
 import { PageTitle } from '../../../components/layout/PageTitle.jsx';
 import { Pager } from '../../../components/Pager.jsx';
+import { ImporterRow } from './ImporterRow.jsx';
 
 const URL_ = '/api/me/importer';
 const money = (n) => (n == null ? '–' : `$${Number(n).toFixed(2)}`);
 const STATUS = { queued: ['Waiting', undefined], sending: ['Sending', 'warn'], done: ['Published', 'ok'], failed: ['Failed', 'err'], unsure: ['Check on Eldorado', 'warn'] };
 const MODES = [['pct', 'Change by %'], ['add', 'Add $'], ['mul', 'Multiply'], ['set', 'Set to $']];
+
+// Publishing progress from the queue itself: finished items out of all items, one every 20 seconds.
+function PublishBar({ queue, sum }) {
+  const total = queue.rows.length, fin = (sum.done || 0) + (sum.failed || 0) + (sum.unsure || 0), act = (sum.queued || 0) + (sum.sending || 0) > 0;
+  const pct = total ? (fin / total) * 100 : 0;
+  let label, tone = 'acc';
+  if (queue.paused) { label = `Stopped. ${fin} of ${total} done.${queue.stopped ? ` ${queue.stopped}` : ''}`; tone = 'warn'; }
+  else if (act) label = `Publishing item ${Math.min(total, fin + 1)} of ${total}. One every 20 seconds.`;
+  else { label = `Finished: ${sum.done || 0} published${sum.failed ? `, ${sum.failed} failed` : ''}${sum.unsure ? `, ${sum.unsure} to check on Eldorado` : ''}.`; tone = sum.failed || sum.unsure ? 'warn' : 'ok'; }
+  return <ProgressBar pct={pct} label={label} tone={tone} pulse={act && !queue.paused} />;
+}
 
 export default function Importer() {
   const [url, setUrl] = useState('');
@@ -29,23 +41,40 @@ export default function Importer() {
   const [qty, setQty] = useState('');
   const [askFirst, setAskFirst] = useState(false);
   const [tab, setTab] = useState('review');
+  const [forms, setForms] = useState({});
+  const [open, setOpen] = useState(new Set());
+  const [rev, setRev] = useState(0);        // goes up when the server rewrites rows (bulk edit), so open edit boxes show the new values
+  const [askDelete, setAskDelete] = useState(null);
+  const rowsRef = useRef([]);
+  const idx = useRef(null);                  // the index of my own store from the last read, so one edit does not read the store again
+  const timer = useRef(null);
 
   const poll = useCallback(async () => { try { const { data } = await api.get(`${URL_}/queue`); setQueue(data.queue); setLog(data.log); setState(data.state); } catch (e) { setErr(messageFor(errorCode(e))); } }, []);
-  useEffect(() => { poll(); const t = setInterval(poll, 4000); return () => clearInterval(t); }, [poll]);
+  const sumNow = (state && state.summary) || {};
+  const live = (sumNow.queued || 0) + (sumNow.sending || 0) > 0;
+  useEffect(() => { poll(); const t = setInterval(poll, live ? 1500 : 4000); return () => clearInterval(t); }, [poll, live]);
+  // While a shop is being read the server tells how far it is (real page numbers), so the bar is not a guess.
+  const [prog, setProg] = useState({ pct: 0, text: '' });
+  useEffect(() => {
+    if (busy !== 'read') return undefined;
+    setProg({ pct: 0, text: 'Reading the seller shop…' });
+    const t = setInterval(async () => { try { const { data } = await api.get(`${URL_}/progress`); if (data.reading) setProg({ pct: data.pct, text: data.text }); } catch { /* the next tick tries again */ } }, 500);
+    return () => clearInterval(t);
+  }, [busy]);
 
   const run = async (name, fn) => {
     setBusy(name); setErr(''); setNote('');
     try { const { data } = await fn(); if (data && data.ok === false) { setErr(data.message || 'It did not work.'); return null; } return data; } catch (e) { setErr(messageFor(errorCode(e))); return null; } finally { setBusy(''); }
   };
   const prepare = async (nextRows, edit) => {
-    const d = await run('prepare', () => api.post(`${URL_}/prepare`, { rows: nextRows, edit }));
-    if (d) { setRows(d.rows); setInfo((x) => ({ ...x, dups: d.dups })); }
+    const d = await run('prepare', () => api.post(`${URL_}/prepare`, { rows: nextRows, edit, checkStore: !idx.current, index: idx.current || undefined }));
+    if (d) { if (d.index) idx.current = d.index; rowsRef.current = d.rows; setRows(d.rows); setForms(d.forms || {}); setRev((n) => n + 1); setInfo((x) => ({ ...x, dups: d.dups })); }
     return d;
   };
   const read = async () => {
     const d = await run('read', () => api.post(`${URL_}/read`, { url }));
     if (!d) return;
-    setInfo({ seller: d.seller, games: d.games, note: d.note }); setSel(new Set());
+    setInfo({ seller: d.seller, games: d.games, note: d.note }); setSel(new Set()); setOpen(new Set()); idx.current = null;
     await prepare(d.rows);
   };
   const chosen = rows.filter((r) => sel.has(r.id));
@@ -54,17 +83,43 @@ export default function Importer() {
     const d = await prepare(rows, { ...edit, ids: [...sel] });
     if (d) setNote(`${what} changed for ${chosen.length} selected item(s).`);
   };
-  // One picture of the person's own, uploaded once and used by all selected items.
-  const usePicture = async (file) => {
+  // One picture of the person's own, uploaded once and used by the given items (the selected ones, or one row).
+  const usePicture = async (file, ids) => {
     if (!file) return;
-    if (!chosen.length) return setErr('Select some items first.');
+    const target = ids || [...sel];
+    if (!target.length) return setErr('Select some items first.');
     if (file.size > 2_000_000) return setErr('The picture is bigger than 2 MB.');
     const dataUrl = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(file); });
     const d = await run('image', () => api.post(`${URL_}/image`, { dataUrl, name: file.name, mime: file.type }));
     if (!d) return;
-    const next = rows.map((r) => (sel.has(r.id) ? { ...r, images: [d.url], imgSets: { ...(r.imgSets || {}), ...d.sets } } : r));
-    setRows(next); await prepare(next); setNote(`Your picture is on ${chosen.length} selected item(s).`);
+    const set = new Set(target);
+    const next = rowsRef.current.map((r) => (set.has(r.id) ? { ...r, images: [d.url], imgSets: { ...(r.imgSets || {}), ...d.sets } } : r));
+    await prepare(next); setNote(`Your picture is on ${target.length} item${target.length === 1 ? '' : 's'}.`);
   };
+  // One field of one row was edited: show it at once, check the rows again a moment later (without reading the store).
+  const revalidate = async () => {
+    try {
+      const { data } = await api.post(`${URL_}/prepare`, { rows: rowsRef.current, checkStore: false, index: idx.current || undefined });
+      if (!data?.ok) return;
+      const by = Object.fromEntries(data.rows.map((x) => [x.id, x]));
+      const merged = rowsRef.current.map((r) => (by[r.id] ? { ...r, errors: by[r.id].errors, warns: by[r.id].warns, blocked: by[r.id].blocked, dup: by[r.id].dup } : r));
+      rowsRef.current = merged; setRows(merged);
+    } catch (e) { setErr(messageFor(errorCode(e))); }
+  };
+  const editRow = (id, patch) => {
+    const next = rowsRef.current.map((r) => (r.id === id ? { ...r, ...patch } : r));
+    rowsRef.current = next; setRows(next);
+    clearTimeout(timer.current); timer.current = setTimeout(revalidate, 500);
+  };
+  const removeRows = (ids) => {
+    const gone = new Set(ids);
+    const next = rowsRef.current.filter((r) => !gone.has(r.id));
+    rowsRef.current = next; setRows(next);
+    setSel((s) => { const n = new Set(s); ids.forEach((i) => n.delete(i)); return n; });
+    setOpen((s) => { const n = new Set(s); ids.forEach((i) => n.delete(i)); return n; });
+    setNote(`Removed ${ids.length} item${ids.length === 1 ? '' : 's'} from the list. Nothing changed on Eldorado.`);
+  };
+  const toggleOpen = (id) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const publish = async (confirmed) => {
     const send = chosen.filter((r) => !r.blocked && !r.dup);
     if (!send.length) return setErr('Nothing to publish: the selected items have problems or are already in your store.');
@@ -91,8 +146,12 @@ export default function Importer() {
           <div className="min-w-72 flex-[3_1_50%]"><Input className="w-full" placeholder="https://www.eldorado.gg/users/NAME/shop/CustomItem or just the name" value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Seller shop link" /></div>
           <Button variant="primary" onClick={read} disabled={!url.trim() || busy === 'read'}>{busy === 'read' ? 'Reading…' : 'Read items'}</Button>
         </div>
+        {busy === 'read' && <ProgressBar pct={prog.pct} label={prog.text} />}
+        {busy === 'prepare' && !rows.length && <ProgressBar pct={100} pulse label="Checking the items against your store…" />}
         {info?.seller && <p className="text-sm text-mut">{info.seller.name}: {rows.length} items ({(info.games || []).map((g) => `${g.name} ${g.count}`).join(', ')}). {info.note}</p>}
       </section>
+
+      {(active || queue.paused) && queue.rows.length > 0 && <PublishBar queue={queue} sum={sum} />}
 
       <div role="tablist" aria-label="Importer sections" className="flex flex-wrap gap-1 border-b border-line">
         {[['review', 'Review', rows.length], ['published', 'Published', (sum.done || 0) + (sum.queued || 0) + (sum.sending || 0) + (sum.failed || 0) + (sum.unsure || 0)]].map(([k, t, n]) => (
@@ -121,20 +180,15 @@ export default function Importer() {
             <label className="flex items-center gap-2 text-sm"><Checkbox label="Select this page" checked={allOn} onChange={() => setSel((s) => { const n = new Set(s); page.forEach((r) => (allOn ? n.delete(r.id) : n.add(r.id))); return n; })} /> Select this page</label>
             <Button onClick={() => setSel(new Set(rows.filter((r) => !r.blocked && !r.dup).map((r) => r.id)))}>Select all that are ready</Button>
             <Button onClick={() => setSel(new Set())}>Clear</Button>
+            {chosen.length > 0 && <Button variant="danger" onClick={() => setAskDelete(chosen.map((r) => r.id))}>Remove {chosen.length} selected</Button>}
             <span className="ms-auto" />
             <Button variant="primary" disabled={!chosen.length || active || busy === 'publish'} onClick={() => (state && state.first ? publish(false) : setAskFirst(true))}>Publish {chosen.length} selected</Button>
           </div>
 
           {page.map((r) => (
-            <label key={r.id} className={`grid items-center gap-3 rounded-xl border bg-card p-3 sm:grid-cols-[auto_1fr_auto_auto] ${r.blocked ? 'border-err/40' : 'border-line'}`}>
-              <Checkbox checked={sel.has(r.id)} onChange={() => toggle(r.id)} label={`Select ${r.title}`} />
-              <div className="min-w-0"><b className="block truncate">{r.title}</b>
-                <small className="text-mut">{r.game} · qty {r.qty} · {r.delivery || 'no delivery time'}</small>
-                {r.errors?.length > 0 && <small className="block text-err">{r.errors.join(' ')}</small>}
-                {r.warns?.length > 0 && <small className="block text-warn">Not set: {r.warns.join(', ')}</small>}</div>
-              <span className="font-ui font-bold">{money(r.price)}</span>
-              <span className="flex gap-1">{r.dup && <Badge tone="warn">{r.dup.kind === 'store' ? 'In my store' : 'Repeated'}</Badge>}{r.blocked ? <Badge tone="err">Fix</Badge> : r.warns?.length ? <Badge tone="warn">Check</Badge> : <Badge tone="ok">Ready</Badge>}</span>
-            </label>
+            <ImporterRow key={r.id} r={r} lib={forms[r.gameId]} rev={rev} open={open.has(r.id)} selected={sel.has(r.id)}
+              onSelect={() => toggle(r.id)} onToggle={() => toggleOpen(r.id)} onChange={(patch) => editRow(r.id, patch)}
+              onDelete={() => removeRows([r.id])} onPicture={(f) => usePicture(f, [r.id])} />
           ))}
           <Pager total={rows.length} {...pg} onChange={setPg} />
         </section>
@@ -144,6 +198,7 @@ export default function Importer() {
       {tab === 'published' && (queue.rows.length > 0 || log.length > 0) && (
         <section className="grid gap-3 rounded-xl border border-line bg-card p-4">
           <b>Published items</b>
+          {queue.rows.length > 0 && <PublishBar queue={queue} sum={sum} />}
           <p className="text-sm text-mut">{['queued', 'sending', 'done', 'failed', 'unsure'].map((k) => `${STATUS[k][0]} ${sum[k] || 0}`).join(' · ')}</p>
           {queue.stopped && <Alert tone="info">{queue.stopped}</Alert>}
           <div className="flex flex-wrap gap-2">
@@ -158,6 +213,11 @@ export default function Importer() {
           {log.length > 0 && <details className="text-sm"><summary className="cursor-pointer">Log</summary>{log.slice(0, 30).map((x, i) => <div key={i} className="text-mut">{new Date(x.ts).toLocaleTimeString()} {x.msg}</div>)}</details>}
         </section>
       )}
+
+      <Modal open={!!askDelete} title="Remove items from the list?" onClose={() => setAskDelete(null)}>
+        <p className="mb-4 text-mut">{askDelete?.length} item{askDelete?.length === 1 ? '' : 's'} will be removed from this review list. Nothing changes on Eldorado. You can read the shop again to get them back.</p>
+        <div className="flex justify-end gap-2"><Button onClick={() => setAskDelete(null)}>Cancel</Button><Button variant="danger" onClick={() => { removeRows(askDelete); setAskDelete(null); }}>Remove</Button></div>
+      </Modal>
 
       <Modal open={askFirst} title="Your first upload" onClose={() => setAskFirst(false)}>
         <p className="mb-4 text-mut">The very first real upload must be ONE item with quantity 1. It is a real offer on your Eldorado store. Give it a very high price, publish it, then check it on Eldorado.</p>
