@@ -11,6 +11,8 @@ import { loadTalk } from './eldorado/chat.js';
 import { startWorker } from './worker/index.js';
 import { seedAdmin } from './services/seedAdmin.js';
 
+// A stray error in a background task is logged, never a crash of the whole server.
+process.on('unhandledRejection', (e) => console.error('[server] unhandled error:', e?.stack || e));
 const cfg = loadConfig();
 const store = await openStore(cfg);
 const ctx = { cfg, store, mailer: createMailer(cfg), eldorado: createEldorado(cfg), ring: loadKeyRing(cfg), notifier: createNotifier(cfg) };

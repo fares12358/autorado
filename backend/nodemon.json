@@ -1,0 +1,12 @@
+{
+  "watch": [
+    "src",
+    "core"
+  ],
+  "ext": "js,json,cjs",
+  "ignore": [
+    "test"
+  ],
+  "exec": "node src/server.js",
+  "delay": 500
+}

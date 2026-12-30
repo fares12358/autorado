@@ -7,10 +7,18 @@ async function trim(store, coll, userId) {
   const old = await store.find(coll, { userId }, { sort: { ts: -1 }, skip: KEEP[coll], limit: 100000 });
   if (old.length) await store.delete(coll, { id: { $in: old.map((o) => o.id) } });
 }
+// A log write must never crash the server. An entry's own `id` (the Eldorado request id) is kept as `requestId`: it must not become the row id,
+// because the same request is logged many times (that clash was a DuplicateKeyError in bootLogs).
 async function add(store, coll, userId, entry) {
-  const row = await store.insert(coll, { ...entry, userId, ts: entry.ts || Date.now() });
-  await trim(store, coll, userId);
-  return row;
+  try {
+    const { id: requestId, ...rest } = entry;
+    const row = await store.insert(coll, { ...rest, ...(requestId !== undefined ? { requestId } : {}), userId, ts: entry.ts || Date.now() });
+    await trim(store, coll, userId).catch((e) => console.error(`[activity] trim ${coll} failed:`, e?.message));
+    return row;
+  } catch (e) {
+    console.error(`[activity] could not write to ${coll}:`, e?.message || e);
+    return null;
+  }
 }
 
 export const appendLog = (store, userId, entry) => add(store, 'bootLogs', userId, entry);
