@@ -46,7 +46,9 @@ Sessions are httpOnly cookies (access JWT 15 min + rotating refresh token). Writ
 - Store rule: the store name is read from Eldorado with the user's keys. One store belongs to one account. A second store for the same account, or the same store for a second account, waits for admin approval ("Store approvals"). Approving a transfer removes the store and keys from the old account at once.
 - Eldorado keys are encrypted (AES-256-GCM, key per record wrapped by the master key) and never returned by the API or logged.
 
-## Deploy (later, with fares)
+## Deploy
+
+Step by step: `docs/run-and-deploy.md`. Short version:
 
 1. Create `.env` from `.env.example` (all values blank in git) and `secrets/credentials_key` (32 random bytes, base64: `openssl rand -base64 32`).
 2. Add the VPS IP to the Atlas allow-list.
