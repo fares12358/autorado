@@ -66,6 +66,21 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"     
 
 Checks: `npm test` in `backend` (26 tests), `node scripts/check-secrets.js` in the repo root. Never commit a `.env` file; the secret check fails if you try.
 
+## 2b. Phase 2 checks (local, read-only)
+
+**Pricing proof.** `npm test` in `backend` now also checks that `backend/core` (the extension's `rules.js` and `forms.js`) is unchanged, runs the extension's own tests on it, and compares 1279 generated requests with the output the original extension gave: 0 differences, also under three time zones. See `backend/core/README.md`.
+
+**Store-name read with your own keys** (one token call and one read, nothing is created or sent):
+
+```
+cd backend
+node scripts/eldorado-store-name-check.js
+```
+
+Type the client ID and the secret (the secret is hidden). Send back the lines it prints; they contain no keys. It tells us whether the store name comes from the token or from `GET /api/users/me`.
+
+To use the real Eldorado in the Setup page locally, set `ELDORADO_MODE=real` in `backend/.env` (instead of `fake`). Setup then needs real keys, reads the store name from Eldorado and applies the one-store-per-account rule. The bot still sends nothing (the worker is phase 4).
+
 ## 3. Deploy on the VPS (checklist)
 
 Do one step at a time. `$` lines run on the VPS. (On the server the root `.env` is used by Docker, not `backend/.env`.)
