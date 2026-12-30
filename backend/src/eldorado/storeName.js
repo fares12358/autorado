@@ -28,6 +28,22 @@ function mapError(e) {
   return new HttpError(502, 'eldorado_unreachable', 'Could not reach Eldorado, try again later');
 }
 
+// Games the account is already subscribed to, plus games of its recent boosting requests (the same two reads the extension used).
+export function gamesFrom(subs, received) {
+  const found = {};
+  const add = (id, name, catId, catName, subscribed) => {
+    id = String(id);
+    const g = found[id] || (found[id] = { id, name: '', categories: {}, subscribed: false });
+    if (name && !g.name) g.name = String(name);
+    if (catId != null) g.categories[String(catId)] = String(catName || g.categories[String(catId)] || `Category ${catId}`);
+    if (subscribed) g.subscribed = true;
+  };
+  if (Array.isArray(subs)) subs.forEach((x) => x && x.gameId != null && add(x.gameId, x.gameName, x.boostingCategoryId, x.boostingCategoryName || x.gameCategoryTitle, !!x.isSubscribed));
+  const list = Array.isArray(received) ? received : received?.results || received?.items || [];
+  list.forEach((x) => x && x.gameId != null && add(x.gameId, x.gameName, x.boostingCategoryId, x.boostingCategoryTitle, false));
+  return Object.values(found).map((g) => ({ ...g, categories: Object.entries(g.categories).map(([id, name]) => ({ id, name })) }));
+}
+
 export function createEldorado(cfg, { client } = {}) {
   if (cfg.eldoradoMode === 'fake') {
     return {
@@ -35,6 +51,7 @@ export function createEldorado(cfg, { client } = {}) {
         if (clientId.startsWith('bad')) throw new HttpError(401, 'eldorado_rejected', 'Eldorado rejected these keys');
         return `store-${clientId}`;
       },
+      async findGames() { return gamesFrom([{ gameId: 17, gameName: 'League of Legends', boostingCategoryId: 5, boostingCategoryName: 'Rank Boost', isSubscribed: true }], []); },
     };
   }
   if (cfg.eldoradoMode === 'real') {
@@ -49,10 +66,23 @@ export function createEldorado(cfg, { client } = {}) {
           throw mapError(e);
         }
       },
+      async findGames({ clientId, clientSecret }) {
+        try {
+          const { accessToken } = await api.getToken({ clientId, clientSecret });
+          const subs = await api.get(accessToken, '/api/boostingOffers/me/boostingSubscriptions').catch((e) => { if (e instanceof EldoradoError && e.kind === 'rate_limit') throw e; return null; });
+          const rec = await api.get(accessToken, '/api/boostingOffers/me/boostingRequests/received?pageSize=20&pageDirection=Next&filter=ActiveRequests').catch((e) => { if (e instanceof EldoradoError && e.kind === 'rate_limit') throw e; return null; });
+          return gamesFrom(subs, rec);
+        } catch (e) {
+          throw mapError(e);
+        }
+      },
     };
   }
   return {
     async readStoreName() {
+      throw new HttpError(503, 'eldorado_disabled', 'Eldorado connection is not enabled yet');
+    },
+    async findGames() {
       throw new HttpError(503, 'eldorado_disabled', 'Eldorado connection is not enabled yet');
     },
   };

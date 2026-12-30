@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../../api/client.js';
+import { api, errorCode } from '../../api/client.js';
 import { Badge, Button, Spinner } from '../../components/ui/index.js';
 import { PageTitle } from '../../components/layout/PageTitle.jsx';
 import { useBot } from '../../settings/SettingsContext.jsx';
+import { messageFor } from '../../lib/messages.js';
 import { plural } from '../../settings/paths.js';
 import { mono } from './BoostGames.jsx';
 
@@ -14,6 +15,8 @@ export default function AddGame() {
   const [f, setF] = useState('all');
   const [own, setOwn] = useState({ id: '', name: '', cats: '' });
   const [busy, setBusy] = useState('');
+  const [found, setFound] = useState(null);
+  const [findErr, setFindErr] = useState('');
   useEffect(() => { api.get('/api/me/catalog').then((r) => setGames(r.data.games)); }, []);
   if (!games) return <div className="grid place-items-center p-16"><Spinner /></div>;
 
@@ -24,6 +27,11 @@ export default function AddGame() {
     const cats = own.cats.split(/[\n,]+/).map((x) => x.trim()).filter(Boolean).map((x) => { const [id, ...n] = x.split(/[:=\s]+/); return { id, name: n.join(' ') || `Category ${id}` }; });
     if (await bot.addGame({ id: own.id, name: own.name.trim() || `Game ${own.id}`, categories: cats })) setOwn({ id: '', name: '', cats: '' });
   };
+  const find = async () => {
+    setBusy('find'); setFindErr(''); setFound(null);
+    try { setFound((await api.post('/api/me/find-games', {})).data.games); } catch (e) { setFindErr(messageFor(errorCode(e))); } finally { setBusy(''); }
+  };
+  const addFound = (g) => { const known = games.find((x) => x.id === g.id); return add(known || { id: g.id, name: g.name || `Game ${g.id}`, categories: g.categories }); };
   const inCls = 'min-h-10 w-full rounded-lg border border-line bg-surface px-3 py-2 focus:border-acc-t';
 
   return (
@@ -38,6 +46,16 @@ export default function AddGame() {
             <button key={k} aria-pressed={f === k} onClick={() => setF(k)} className={`min-h-8 cursor-pointer rounded-md px-3 text-sm ${f === k ? 'bg-acc font-semibold text-ink' : 'text-mut'}`}>{t}</button>
           ))}
         </div>
+      </div>
+      <div className="mb-4 rounded-2xl border border-line bg-card p-4">
+        <div className="flex flex-wrap items-center gap-3"><Button onClick={find} loading={busy === 'find'}>Find games from my account</Button><small className="text-mut">Looks at your Eldorado subscriptions and recent requests. Read only.</small></div>
+        {findErr && <p className="mt-2 text-sm text-err" role="alert">{findErr}</p>}
+        {found && !found.length && <p className="mt-2 text-sm text-mut">Nothing found.</p>}
+        {found && found.length > 0 && <div className="mt-3 grid gap-2">{found.map((g) => (
+          <div key={g.id} className="flex items-center gap-3"><b className="flex-1 truncate">{g.name || games.find((x) => x.id === g.id)?.name || `Game ${g.id}`}</b>
+            {g.subscribed && <Badge tone="ok">Subscribed</Badge>}
+            {added(g.id) ? <Badge tone="ok">Added</Badge> : <Button variant="primary" loading={busy === g.id} onClick={() => addFound(g)}>Add</Button>}</div>
+        ))}</div>}
       </div>
       <div className="grid gap-2">
         {!list.length && <p className="text-mut">No game matches. Change the search or the filter, or add it under “My game is not here”.</p>}

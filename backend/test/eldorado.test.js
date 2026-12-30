@@ -126,3 +126,27 @@ test('the Setup page works end to end in "real" mode against the mock', async ()
   assert.equal(JSON.stringify(ok.body).includes('good-secret'), false);
   await app.close();
 });
+
+test('gamesFrom joins subscriptions and recent requests into one list', async () => {
+  const { gamesFrom } = await import('../src/eldorado/storeName.js');
+  const g = gamesFrom(
+    [{ gameId: 17, gameName: 'League of Legends', boostingCategoryId: 5, boostingCategoryName: 'Rank Boost', isSubscribed: true }],
+    { results: [{ gameId: 17, boostingCategoryId: 7, boostingCategoryTitle: 'Net Wins' }, { gameId: 32, boostingCategoryId: 0, boostingCategoryTitle: 'Rank Boost' }] },
+  );
+  assert.equal(g.length, 2);
+  const lol = g.find((x) => x.id === '17');
+  assert.equal(lol.subscribed, true);
+  assert.deepEqual(lol.categories.map((c) => c.id), ['5', '7']);
+});
+
+test('find-games needs saved keys, then lists the games', async () => {
+  const app = await startApp();
+  try {
+    const { c } = await registerUser(app, 'fg@example.com');
+    assert.equal((await c.post('/api/me/find-games', {})).body.error, 'no_credentials');
+    await c.post('/api/me/credentials', { clientId: 'fg-id', clientSecret: 'shh-secret-value' });
+    const r = await c.post('/api/me/find-games', {});
+    assert.equal(r.status, 200);
+    assert.equal(r.body.games[0].id, '17');
+  } finally { await app.close(); }
+});
