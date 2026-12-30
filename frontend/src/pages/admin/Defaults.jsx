@@ -19,7 +19,7 @@ export default function Defaults() {
   return (
     <>
       <PageTitle title="New account defaults" />
-      <Card className="max-w-xl">
+      <Card>
         <p className="mb-4 text-sm text-mut">Every new registration gets these. Existing accounts are not changed; edit those in Users.</p>
         <div className="grid gap-4">
           <Input label="Free trial (days)" type="number" min="0" max="365" value={form.trialDays} onChange={(e) => { setSaved(false); setForm({ ...form, trialDays: e.target.value }); }} />
