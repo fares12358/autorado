@@ -21,6 +21,7 @@ import Users from './pages/admin/Users.jsx';
 import Approvals from './pages/admin/Approvals.jsx';
 import Defaults from './pages/admin/Defaults.jsx';
 import AdminLimits from './pages/admin/Limits.jsx';
+import Bots from './pages/admin/Bots.jsx';
 import Team from './pages/admin/Team.jsx';
 
 function DashboardArea() {
@@ -56,6 +57,7 @@ function AdminArea() {
         <Route element={<adminAuth.Require><AdminLayout /></adminAuth.Require>}>
           <Route index element={<Overview />} />
           <Route path="users" element={<Users />} />
+          <Route path="bots" element={<Bots />} />
           <Route path="approvals" element={<Approvals />} />
           <Route path="defaults" element={<Defaults />} />
           <Route path="limits" element={<AdminLimits />} />

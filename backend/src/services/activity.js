@@ -88,3 +88,20 @@ export async function listActivity(store, userId, q = {}) {
 }
 const all = (rows) => rows.length;
 export const clearActivity = (store, userId) => setState(store, userId, { activityClearedAt: Date.now() });
+
+// ---- numbers for Home and for the admin "Bots" page ----
+const startOfDay = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+
+export async function botStatus(store, userId, now = Date.now()) {
+  const st = (await state(store, userId)) || {};
+  const logs = (await store.find('bootLogs', { userId, ts: { $gte: now - DAY } }, { sort: { ts: -1 }, limit: 600 }));
+  const today = logs.filter((l) => l.ts >= startOfDay(now) && l.kind === 'request');
+  const sent = (l) => String(l.outcome || '').startsWith('SENT');
+  return {
+    lastCheckAt: st.lastCheckAt || null,
+    backoffUntil: st.backoffUntil && st.backoffUntil > now ? st.backoffUntil : null,
+    waitingChats: Object.keys(st.pendingChats || {}).length,
+    today: { offers: today.filter(sent).length, skipped: today.filter((l) => l.action !== 'offer').length, errors: logs.filter((l) => l.kind === 'error' && l.ts >= startOfDay(now)).length },
+    recent: logs.filter((l) => l.kind === 'request' && sent(l)).slice(0, 5).map((l) => ({ ts: l.ts, game: l.gameName || l.game, category: l.category, buyer: l.buyer, price: l.price, delivery: l.delivery })),
+  };
+}

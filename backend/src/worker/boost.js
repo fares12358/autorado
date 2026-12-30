@@ -255,6 +255,7 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
     if (st0.backoffUntil && now() < st0.backoffUntil) return { ran: false };
 
     const client = clientFor(user.id);
+    await patchState(store, user.id, { lastCheckAt: now() });
     const sum = { ran: true, checks: 1, offers: 0, skipped: 0, errors: 0 };
     try {
       const token = await tokenFor(user.id, client);

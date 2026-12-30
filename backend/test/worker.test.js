@@ -33,7 +33,7 @@ function fakeTalk() {
   return { sent, talk: { getTalkSession: () => ({ setToken() {}, uploadImage: async () => 'ft', conversation: (id) => ({ subscribe: (cb) => { cb({ access: 'ReadWrite' }); return { unsubscribe() {} }; }, send: async (m) => { sent.push([id, m]); } }) }) } };
 }
 
-async function setup(email, { chat = true, buyerStartsDefault = false } = {}) {
+async function setup(email, { chat = true, start = 1_000_000 } = {}) {
   const { c, user } = await registerUser(app, email);
   assert.equal((await c.post('/api/me/credentials', { clientId: `id-${email}`, clientSecret: 'shh-secret-value' })).status, 200);
   const S = (await c.get('/api/me/settings')).body.settings;
@@ -43,7 +43,7 @@ async function setup(email, { chat = true, buyerStartsDefault = false } = {}) {
   assert.equal((await c.put('/api/me/mode', { mode: 'live' })).status, 200);
   const el = fakeEldorado();
   const tk = fakeTalk();
-  let t = 1_000_000;
+  let t = start;
   const clock = { now: () => t, advance: (ms) => { t += ms; } };
   const w = createBoostWorker(app.ctx, { createClient: () => el.client, talk: tk.talk, sleep: async () => {}, now: clock.now, detailGapMs: 0 });
   const getUser = () => app.store.findOne('users', { id: user.id });
@@ -196,4 +196,22 @@ test('offers per hour cap is respected', async () => {
   x.el.addRequest('k1'); x.el.addRequest('k2');
   await x.run();
   assert.equal(x.el.s.offers.length, 1);
+});
+
+test('bot status for Home and the admin Bots list', async () => {
+  const x = await setup('w11@example.com', { chat: false, start: Date.now() });
+  await x.run();
+  x.el.addRequest('s1');
+  await x.run();
+  const st = (await x.c.get('/api/me/bot-status')).body;
+  assert.equal(st.mode, 'live');
+  assert.ok(st.lastCheckAt > 0);
+  assert.equal(st.today.offers, 1);
+  assert.equal(st.recent[0].price, 10);
+  const { seedAdmin } = await import('./helpers.js');
+  const { c: adminC } = await seedAdmin(app, { email: 'a12@example.com' });
+  const bots = (await adminC.get('/api/admin/bots')).body.bots;
+  const me = bots.find((b) => b.email === 'w11@example.com');
+  assert.equal(me.offersToday, 1);
+  assert.equal(me.keys, 'ok');
 });

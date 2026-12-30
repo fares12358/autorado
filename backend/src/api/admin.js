@@ -8,6 +8,7 @@ import { adminUserRow, publicAdmin } from './present.js';
 import { accessState, getDefaults, saveDefaults } from '../services/defaults.js';
 import { approveClaim, rejectClaim, credentialStatus } from '../services/stores.js';
 import { listLimitEvents } from '../services/limits.js';
+import { botStatus } from '../services/activity.js';
 import { getKillSwitch, setKillSwitch } from '../worker/index.js';
 import { catalog, loadSettings } from '../services/botSettings.js';
 import { DuplicateKeyError } from '../store/schema.js';
@@ -57,6 +58,20 @@ export function adminRouter(ctx) {
     await setKillSwitch(store, req.body.enabled);
     await audit(req, req.body.enabled ? 'worker.on' : 'worker.off');
     res.json(await workerInfo());
+  });
+
+  // Every account whose bot is Live (or has an open run): the page to watch while users are added in batches.
+  r.get('/bots', ...need('users.read'), async (_req, res) => {
+    const rows = await store.find('userSettings', {}, { limit: 100000 });
+    const day = new Date(Date.now() - 864e5);
+    const out = [];
+    for (const row of rows.filter((x) => x.value?.mode === 'live')) {
+      const u = await store.findOne('users', { id: row.userId });
+      if (!u) continue;
+      const [b, st, cred, limits] = await Promise.all([botStatus(store, u.id), store.findOne('stores', { ownerUserId: u.id }), store.findOne('credentials', { userId: u.id }), store.count('limitEvents', { userId: u.id, at: { $gte: day } })]);
+      out.push({ id: u.id, email: u.email, store: st?.name || null, keys: cred?.status || 'none', lastCheckAt: b.lastCheckAt, backoffUntil: b.backoffUntil, offersToday: b.today.offers, errorsToday: b.today.errors, limits24h: limits, waitingChats: b.waitingChats });
+    }
+    res.json({ bots: out.sort((a, b) => (b.limits24h - a.limits24h) || (b.errorsToday - a.errorsToday)) });
   });
 
   // Numbers for the overview page.
