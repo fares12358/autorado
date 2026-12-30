@@ -9,9 +9,9 @@ export function Toast({ tone = 'info', children }) {
   const text = flat(children).trim();
   useEffect(() => {
     if (!text) return;
-    if (tone === 'error') toast.error(text, { duration: 6000 });
-    else if (tone === 'ok') toast.success(text);
-    else toast(text);
+    if (tone === 'error') toast.error(text, { duration: 6000, id: `e:${text}` });
+    else if (tone === 'ok') toast.success(text, { id: `o:${text}` });
+    else toast(text, { id: `i:${text}` });
   }, [text, tone]);
   return null;
 }

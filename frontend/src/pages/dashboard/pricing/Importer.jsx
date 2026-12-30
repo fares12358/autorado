@@ -88,7 +88,7 @@ export default function Importer() {
       <section className="grid gap-3 rounded-xl border border-line bg-card p-4">
         <b>Read a seller's shop</b>
         <div className="flex flex-wrap gap-2">
-          <Input className="min-w-72 flex-1 basis-1/2" placeholder="https://www.eldorado.gg/users/NAME/shop/CustomItem or just the name" value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Seller shop link" />
+          <div className="min-w-72 flex-[3_1_50%]"><Input className="w-full" placeholder="https://www.eldorado.gg/users/NAME/shop/CustomItem or just the name" value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Seller shop link" /></div>
           <Button variant="primary" onClick={read} disabled={!url.trim() || busy === 'read'}>{busy === 'read' ? 'Reading…' : 'Read items'}</Button>
         </div>
         {info?.seller && <p className="text-sm text-mut">{info.seller.name}: {rows.length} items ({(info.games || []).map((g) => `${g.name} ${g.count}`).join(', ')}). {info.note}</p>}
