@@ -63,16 +63,23 @@ export function adminRouter(ctx) {
     res.json(await workerInfo());
   });
 
-  // Every account whose bot is Live (or has an open run): the page to watch while users are added in batches.
-  r.get('/bots', ...need('users.read'), async (_req, res) => {
-    const rows = await store.find('userSettings', {}, { limit: 100000 });
+  // Which bots an account has on: boost (userSettings.mode), items and top-ups (their own saved mode). The importer has no on/off, it just works through its queue.
+  const botModes = async (userId) => {
+    const [row, items] = await Promise.all([store.findOne('userSettings', { userId }), store.findOne('itemData', { userId })]);
+    const d = items?.data || {};
+    return { boost: row?.value?.mode === 'live' ? 'live' : 'off', items: d.itemPricing?.mode === 'live' ? 'live' : 'off', topups: d.topupPricing?.mode === 'live' ? 'live' : 'off' };
+  };
+  // Every account with at least one bot Live (or all accounts with ?all=1): the page to watch while users are added in batches.
+  r.get('/bots', ...need('users.read'), async (req, res) => {
+    const all = req.query.all === '1';
+    const users = (await store.find('users', {}, { limit: 5000 })).filter((u) => u.status !== 'pending');
     const day = new Date(Date.now() - 864e5);
     const out = [];
-    for (const row of rows.filter((x) => x.value?.mode === 'live')) {
-      const u = await store.findOne('users', { id: row.userId });
-      if (!u) continue;
+    for (const u of users) {
+      const modes = await botModes(u.id);
+      if (!all && !Object.values(modes).includes('live')) continue;
       const [b, st, cred, limits] = await Promise.all([botStatus(store, u.id), store.findOne('stores', { ownerUserId: u.id }), store.findOne('credentials', { userId: u.id }), store.count('limitEvents', { userId: u.id, at: { $gte: day } })]);
-      out.push({ id: u.id, email: u.email, store: st?.name || null, keys: cred?.status || 'none', lastCheckAt: b.lastCheckAt, backoffUntil: b.backoffUntil, offersToday: b.today.offers, errorsToday: b.today.errors, limits24h: limits, waitingChats: b.waitingChats });
+      out.push({ id: u.id, email: u.email, blocked: u.status === 'banned', bots: modes, store: st?.name || null, keys: cred?.status || 'none', lastCheckAt: b.lastCheckAt, backoffUntil: b.backoffUntil, offersToday: b.today.offers, errorsToday: b.today.errors, limits24h: limits, waitingChats: b.waitingChats });
     }
     res.json({ bots: out.sort((a, b) => (b.limits24h - a.limits24h) || (b.errorsToday - a.errorsToday)) });
   });
@@ -117,7 +124,7 @@ export function adminRouter(ctx) {
     const u = await store.findOne('users', { id: req.params.id });
     if (!u) throw notFound();
     const { settings } = await loadSettings(store, u.id);
-    res.json({ user: adminUserRow(u), setup: await credentialStatus(store, u), bot: { mode: settings.mode, games: Object.values(settings.games || {}).filter((g) => g.enabled).map((g) => g.name) } });
+    res.json({ user: adminUserRow(u), setup: await credentialStatus(store, u), bots: await botModes(u.id), bot: { mode: settings.mode, games: Object.values(settings.games || {}).filter((g) => g.enabled).map((g) => g.name) } });
   });
   r.patch('/users/:id', ...need('users.write'), async (req, res) => {
     const u = await store.findOne('users', { id: req.params.id });

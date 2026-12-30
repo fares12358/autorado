@@ -214,6 +214,17 @@ test('bot status for Home and the admin Bots list', async () => {
   const me = bots.find((b) => b.email === 'w11@example.com');
   assert.equal(me.offersToday, 1);
   assert.equal(me.keys, 'ok');
+  assert.deepEqual(me.bots, { boost: 'live', items: 'off', topups: 'off' });
+  const all = (await adminC.get('/api/admin/bots?all=1')).body.bots;
+  assert.ok(all.length >= bots.length);
+  const one = (await adminC.get(`/api/admin/users/${me.id}`)).body;
+  assert.equal(one.bots.boost, 'live');
+  // a user whose ONLY live bot is top-up pricing must be listed too
+  const { registerUser } = await import('./helpers.js');
+  const { user: tu } = await registerUser(app, 'w11t@example.com');
+  await app.store.insert('itemData', { userId: tu.id, data: { topupPricing: { mode: 'live' } } });
+  const list = (await adminC.get('/api/admin/bots')).body.bots;
+  assert.equal(list.find((b) => b.email === 'w11t@example.com')?.bots.topups, 'live');
 });
 
 test('logging the same request twice never clashes and never throws (the bootLogs DuplicateKeyError)', async () => {
