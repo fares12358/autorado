@@ -58,5 +58,5 @@ The server describes every request type for the website (`GET /api/me/services`,
 5. **S5** (done): Account permissions + change password, Backup. **S5b** (next): Arabic + English with right-to-left.
 
 Admin games rule: an account can only add games listed in its permissions (`*` = all). Live needs the Boosting permission and unexpired access.
-6. **S6**: admin area pieces, polish, phone pass.
+6. **S6** (done): admin game picker, user summary, extend time, sign out everywhere, overview numbers, full-width content. Arabic + English left for last.
 Items, top-ups and the importer come with phases 8 and 9.

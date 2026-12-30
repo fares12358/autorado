@@ -74,3 +74,24 @@ test('admin accounts and roles can be managed; an admin cannot disable itself', 
   await c.patch(`/api/admin/admins/${made.body.admin.id}`, { status: 'disabled' });
   assert.equal((await helper.get('/api/admin/users')).status, 401);
 });
+
+test('admin sees the game list, a user summary, and can sign a user out everywhere', async () => {
+  const { c: adminC } = await seedAdmin(app, { email: 'a9@example.com' });
+  const { c: userC, user } = await registerUser(app, 'adm-u1@example.com');
+  const games = (await adminC.get('/api/admin/games')).body.games;
+  assert.ok(games.length >= 7 && games.some((g) => g.id === '17' && g.name === 'League of Legends'));
+  const d = (await adminC.get(`/api/admin/users/${user.id}`)).body;
+  assert.equal(d.bot.mode, 'off');
+  assert.ok(d.bot.games.includes('League of Legends'));
+  assert.equal((await adminC.post(`/api/admin/users/${user.id}/logout`)).status, 200);
+  assert.equal((await userC.post('/api/auth/refresh')).status, 401);
+});
+
+test('admin overview numbers', async () => {
+  const { c } = await seedAdmin(app, { email: 'a10@example.com' });
+  await registerUser(app, 'stat-u1@example.com');
+  const s = (await c.get('/api/admin/stats')).body;
+  assert.ok(s.users >= 1 && s.trial >= 1);
+  assert.equal(typeof s.live, 'number');
+  assert.equal(typeof s.limits24h, 'number');
+});

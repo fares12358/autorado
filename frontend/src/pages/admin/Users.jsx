@@ -10,14 +10,33 @@ const toDateInput = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '');
 const fromDateInput = (v) => (v ? new Date(v + 'T23:59:59Z').toISOString() : null);
 
 export function PermissionsEditor({ value, onChange }) {
+  const { data } = useFetch('/api/admin/games');
+  const [q, setQ] = useState('');
+  const all = value.games.includes('*');
+  const norm = value.games.map((g) => (g === 'lol' ? '17' : g)); // "lol" is the old name for 17
+  const has = (id) => norm.includes(id);
+  const toggle = (id) => onChange({ ...value, games: has(id) ? norm.filter((g) => g !== id) : [...norm, id] });
+  const list = (data?.games || []).filter((g) => !q || g.name.toLowerCase().includes(q.toLowerCase()));
   return (
-    <div className="grid gap-2">
-      <div className="grid grid-cols-2 gap-2">
-        {['boost', 'items', 'topups', 'importer'].map((k) => (
-          <Toggle key={k} label={k} checked={!!value[k]} onChange={(v) => onChange({ ...value, [k]: v })} />
+    <div className="grid gap-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {[['boost', 'Boosting'], ['items', 'Items'], ['topups', 'Top-ups'], ['importer', 'Importer']].map(([k, name]) => (
+          <Toggle key={k} label={name} checked={!!value[k]} onChange={(v) => onChange({ ...value, [k]: v })} />
         ))}
       </div>
-      <Input label="Allowed games (comma separated ids)" value={value.games.join(', ')} onChange={(e) => onChange({ ...value, games: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
+      <Toggle label="All games" checked={all} onChange={(v) => onChange({ ...value, games: v ? ['*'] : [] })} />
+      {!all && (
+        <div className="grid gap-2">
+          <Input placeholder="Search games" value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="flex max-h-56 flex-wrap gap-2 overflow-y-auto">
+            {list.map((g) => (
+              <button type="button" key={g.id} aria-pressed={has(g.id)} onClick={() => toggle(g.id)}
+                className={`rounded-full border px-3 py-1 text-sm ${has(g.id) ? 'border-ink bg-ink text-white' : 'border-line bg-surface text-ink'}`}>{g.name}</button>
+            ))}
+          </div>
+          <span className="text-xs text-mut">{value.games.length} selected</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -30,17 +49,38 @@ function EditUser({ user, onClose, onSaved, canWrite }) {
     await api.patch(`/api/admin/users/${user.id}`, { permissions: perm, trialEndsAt: fromDateInput(trial), subscriptionEndsAt: fromDateInput(sub), ...extra });
     onSaved();
   });
+  const info = useFetch(`/api/admin/users/${user.id}`);
+  const logout = useAction(async () => { await api.post(`/api/admin/users/${user.id}/logout`); setDone('Signed out on every device.'); });
+  const [done, setDone] = useState('');
+  const extend = (days) => {
+    const cur = sub && new Date(sub) > new Date() ? new Date(sub) : new Date();
+    cur.setDate(cur.getDate() + days);
+    setSub(cur.toISOString().slice(0, 10));
+  };
+  const d = info.data;
   return (
     <div className="grid gap-4">
+      {d && (
+        <div className="grid gap-1 rounded-lg bg-card2 p-3 text-sm">
+          <div className="flex justify-between"><span className="text-mut">Store</span><b>{d.setup.store?.name || (d.setup.pendingClaim ? `${d.setup.pendingClaim.storeName} (waiting)` : '—')}</b></div>
+          <div className="flex justify-between"><span className="text-mut">Eldorado keys</span><span>{d.setup.credentials ? d.setup.credentials.status : 'none'}</span></div>
+          <div className="flex justify-between"><span className="text-mut">Bot</span><span>{d.bot.mode === 'live' ? 'Live' : 'Off'}{d.bot.games.length ? `, ${d.bot.games.join(', ')}` : ''}</span></div>
+        </div>
+      )}
       <PermissionsEditor value={perm} onChange={setPerm} />
       <div className="grid grid-cols-2 gap-3">
         <Input label="Trial ends" type="date" value={trial} onChange={(e) => setTrial(e.target.value)} />
         <Input label="Paid until" type="date" value={sub} onChange={(e) => setSub(e.target.value)} />
       </div>
+      {canWrite && <div className="flex flex-wrap items-center gap-2 text-sm"><span className="text-mut">Extend paid time:</span>
+        <Button size="sm" onClick={() => extend(30)}>+30 days</Button><Button size="sm" onClick={() => extend(365)}>+1 year</Button>
+        <Button size="sm" onClick={() => setSub('2099-12-31')}>Permanent</Button><Button size="sm" onClick={() => setSub('')}>Clear</Button></div>}
+      {done && <Alert tone="ok">{done}</Alert>}
+      <Alert tone="error">{logout.error}</Alert>
       <Alert tone="error">{save.error}</Alert>
       {canWrite && (
         <div className="flex flex-wrap justify-between gap-2">
-          <Button variant="danger" onClick={() => save.run({ status: user.status === 'banned' ? 'active' : 'banned' })}>{user.status === 'banned' ? 'Unblock' : 'Block account'}</Button>
+          <div className="flex gap-2"><Button variant="danger" onClick={() => save.run({ status: user.status === 'banned' ? 'active' : 'banned' })}>{user.status === 'banned' ? 'Unblock' : 'Block account'}</Button><Button loading={logout.loading} onClick={() => logout.run()}>Sign out everywhere</Button></div>
           <div className="flex gap-2"><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={save.loading} onClick={() => save.run()}>Save</Button></div>
         </div>
       )}
