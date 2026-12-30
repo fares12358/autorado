@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Select } from '../../../components/ui/Select.jsx';
 import { Alert, Button, Seg, SetRow } from '../../../components/ui/index.js';
 import { useBot } from '../../../settings/SettingsContext.jsx';
 import { get, has, plural } from '../../../settings/paths.js';
@@ -37,7 +38,7 @@ function FillTools({ d, cells, emptyOnly }) {
   };
   const raise = () => { if (pct == null) return; d.boxes.forEach((p) => { const v = bot.get(p); if (has(v)) bot.set(p, Math.round(v * (1 + pct / 100) * 100) / 100); }); };
   const sel = (v, set, label) => (
-    <select aria-label={label} className={cls} value={v} onChange={(e) => set(Number(e.target.value))}>{cells.map((c, i) => <option key={i} value={i}>{c.name}</option>)}</select>
+    <Select aria-label={label} className={cls} value={v} onChange={(e) => set(Number(e.target.value))}>{cells.map((c, i) => <option key={i} value={i}>{c.name}</option>)}</Select>
   );
   return (
     <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl bg-card2 p-3 text-sm">

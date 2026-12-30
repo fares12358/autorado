@@ -24,6 +24,7 @@ export function useAction(fn) {
 export function useFetch(url) {
   const [state, setState] = useState({ data: null, loading: true, error: '' });
   const load = useCallback(async () => {
+    if (!url) { setState({ data: null, loading: false, error: '' }); return; }
     try {
       const { data } = await api.get(url);
       setState({ data, loading: false, error: '' });

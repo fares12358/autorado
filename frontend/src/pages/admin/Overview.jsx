@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { Toast } from '../../components/ui/Toast.jsx';
 import { api } from '../../api/client.js';
 import { Alert, Card, Toggle } from '../../components/ui/index.js';
 import { PageTitle } from '../../components/layout/PageTitle.jsx';
@@ -43,7 +44,7 @@ function Engine() {
         <Toggle label="Engine switch (off = every bot stops at once)" checked={!!data?.enabled} onChange={(v) => set.run(v)} />
         {data && !data.started && <Alert tone="info">The server was not started with the engine (WORKER=on and ELDORADO_MODE=real), so no bot is running now.</Alert>}
         {data?.started && <p className="text-mut">Running. Bots Live now: <b className="text-tx">{data.active}</b>{data.lastTickAt ? `, last check ${new Date(data.lastTickAt).toLocaleTimeString()}` : ''}.</p>}
-        <Alert tone="error">{set.error}</Alert>
+        <Toast tone="error">{set.error}</Toast>
       </div>
     </Card>
   );
