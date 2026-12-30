@@ -43,3 +43,9 @@ test('the ES-module backend can import the CommonJS core', async () => {
   const req = R.parseRequest({ id: 'x', gameId: 17, boostingCategoryId: 5, boostingCategoryTitle: 'Rank Boost', buyerUsername: 'Bob' }, { boostingRequestDetails: { descriptionValues: [['Current Rank', 'Gold IV'], ['Desired Rank', 'Gold I'], ['Region', 'EUW']].map(([label, value]) => ({ label, value })) }, sellerDetails: { offers: [] } });
   assert.equal(R.computeOffer(req, s).price, 10.5);
 });
+
+test('WORKER=on (and 1, true, yes) turns the boost engine on; anything else leaves it off', async () => {
+  const { loadConfig } = await import('../src/config.js');
+  for (const v of ['on', 'ON', '1', 'true', 'yes']) assert.equal(loadConfig({ WORKER: v }).workerOn, true, v);
+  for (const v of [undefined, '', 'off', '0', 'no']) assert.equal(loadConfig({ WORKER: v }).workerOn, false, String(v));
+});

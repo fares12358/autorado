@@ -1,5 +1,5 @@
 // Reads and checks the environment once. Nothing else reads process.env.
-const bool = (v, d = false) => (v === undefined || v === '' ? d : ['1', 'true', 'yes'].includes(String(v).toLowerCase()));
+const bool = (v, d = false) => (v === undefined || v === '' ? d : ['1', 'true', 'yes', 'on'].includes(String(v).toLowerCase()));
 const int = (v, d) => (v === undefined || v === '' ? d : Number.parseInt(v, 10));
 
 export function loadConfig(env = process.env) {
