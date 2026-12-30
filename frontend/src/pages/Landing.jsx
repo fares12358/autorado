@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { FiBell, FiCheck, FiClock, FiDollarSign, FiMail, FiMessageCircle, FiShield, FiUploadCloud, FiTrendingUp, FiShoppingBag } from 'react-icons/fi';
+import { FiBell, FiCheck, FiStar, FiClock, FiDollarSign, FiMail, FiMessageCircle, FiShield, FiUploadCloud, FiTrendingUp, FiShoppingBag } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
 import { Logo } from '../components/ui/index.js';
 import { useFetch } from '../lib/hooks.js';
@@ -46,13 +46,12 @@ const STEPS = [
   ['Set your prices and go', 'Check your prices, then switch the bot to Live. Offers go out on their own.'],
 ];
 
-const PARTS = [
-  { title: 'Items pricing', price: '$10', text: 'Auto-pricing for your item offers: floor, ceiling, step, and a log.' },
-  { title: 'Top-ups pricing', price: '$10', text: 'Auto-pricing for your top-up offers, with its own switch and log.' },
-  { title: 'Importer add-on', price: '+$5', text: 'Add the item importer to Items pricing: up to 100 items a day.' },
+const FULL = { title: 'Full plan', price: '$25', was: '$50', save: 'Save 50%', games: 'all', note: 'Everything, all supported games', items: ['Boosting bot', 'Items and top-ups auto-pricing', 'Item importer, 100 items a day', 'Telegram and Discord alerts', 'Automatic chat message', 'Limits log and activity history'] };
+const SERVICES = [
+  { icon: FiClock, title: 'Boosting bot', games: 5, items: ['Your prices per game and rank', 'Offers in seconds, 24/7', 'Chat message and alerts'] },
+  { icon: FiTrendingUp, title: 'Items pricing', games: 5, items: ['Stay first in the listing', 'Floor, ceiling and step', 'Price log'], addon: { title: 'item importer', text: '100 items a day', price: '+$5' } },
+  { icon: FiShoppingBag, title: 'Top-ups pricing', games: 3, items: ['Stay first in the listing', 'Own switch and log', 'Floor, ceiling and step'] },
 ];
-
-const PLAN = ['Boosting bot for every supported game', 'Item and top-up auto-pricing', 'Item importer, 100 items a day', 'Telegram and Discord alerts', 'Automatic chat message after each offer', 'Limits log and activity history'];
 
 // The logo as a faint square turning on its X and Z axes (three layers give it depth), plus a flat 2D copy.
 function LogoBackdrop({ className = '', strength = 1 }) {
@@ -169,39 +168,53 @@ export default function Landing() {
         </div>
       </section>
 
-      <section id="pricing" className="relative z-10 mx-auto max-w-6xl px-4 pb-16">
-        <h2 className="text-3xl">Pricing</h2>
-        <p className="mt-2 text-mut">Take everything, or only the part you need. Boosting is included in the Full plan.</p>
-        <div className="mt-8 grid items-start gap-4 lg:grid-cols-[1.2fr_1fr]">
-          <div className="rounded-3xl border-2 border-acc bg-card p-8">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xl">Full plan</h3>
-              <span className="rounded-full bg-acc px-3 py-1 font-ui text-xs font-extrabold text-ink">Save 60%</span>
-            </div>
-            <p className="mt-1 text-sm text-mut">All features, nothing left out.</p>
-            <p className="mt-5 flex items-end gap-3">
-              <span className="font-ui text-5xl font-extrabold">$20</span>
-              <span className="pb-1 text-mut">per month</span>
-              <span className="pb-1 text-xl text-mut line-through decoration-2" aria-label="was 50 dollars">$50</span>
-            </p>
-            <ul className="mt-6 grid gap-2 text-sm">
-              {PLAN.map((t) => <li key={t} className="flex items-start gap-2"><FiCheck className="mt-0.5 shrink-0 text-ok" />{t}</li>)}
-            </ul>
-            <Link to={REGISTER} className="mt-7 block rounded-lg bg-acc px-6 py-3 text-center font-ui font-extrabold text-ink hover:brightness-105">Start 7-day free trial</Link>
-          </div>
-          <div className="grid gap-4">
-            {PARTS.map((x) => (
-              <div key={x.title} className="rounded-2xl border border-line bg-card p-5">
-                <div className="flex items-baseline justify-between gap-3">
-                  <h3 className="text-base">{x.title}</h3>
-                  <p className="font-ui"><span className="text-2xl font-extrabold">{x.price}</span><span className="text-sm text-mut"> per month</span></p>
-                </div>
-                <p className="mt-1 text-sm text-mut">{x.text}</p>
-              </div>
-            ))}
-          </div>
+      <section id="pricing" className="relative z-10 mx-auto max-w-6xl px-4 pb-20 pt-4">
+        <div className="text-center">
+          <h2 className="text-3xl md:text-4xl">Simple pricing</h2>
+          <p className="mx-auto mt-3 max-w-xl text-mut md:text-lg">Take everything, or only the part you need. Try it free for 7 days first.</p>
         </div>
-        <p className="mt-6 text-center text-sm text-mut">Try everything free for 7 days first. To subscribe, message us on <a href={WHATSAPP_LINK} target="_blank" rel="noreferrer" className="font-bold text-tx underline">WhatsApp</a> or <a href={`mailto:${EMAIL}`} className="font-bold text-tx underline">email</a>.</p>
+        <div className="mt-12 grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-[1.25fr_1fr_1fr_1fr]">
+          <div className="relative flex flex-col rounded-[22px] border border-white/15 bg-ink p-7 text-white shadow-[0_24px_60px_-20px_rgba(245,182,58,0.45)] sm:col-span-2 lg:col-span-1 lg:-translate-y-3.5 lg:-mb-3.5">
+            <span className="absolute -top-3 start-7 rounded-full bg-acc px-3.5 py-1 font-ui text-xs font-extrabold tracking-wide text-ink">BEST VALUE</span>
+            <span className="mb-3.5 grid size-10 place-items-center rounded-xl bg-white/10 text-acc"><FiStar /></span>
+            <h3 className="text-xl">{FULL.title}</h3>
+            <p className="mt-1.5 flex items-center gap-1.5 text-sm text-white/70">Everything, <b className="rounded-full border border-white/20 bg-white/10 px-2.5 font-ui text-[13px] text-white">all</b> supported games</p>
+            <p className="mt-5 flex flex-wrap items-end gap-2">
+              <span className="font-ui text-5xl font-extrabold leading-none">{FULL.price}</span>
+              <span className="pb-1 text-white/70">/ month</span>
+              <span className="pb-0.5 text-lg text-white/60 line-through decoration-2" aria-label="was 50 dollars">{FULL.was}</span>
+            </p>
+            <span className="mt-2 self-start rounded-full bg-acc px-2.5 py-0.5 font-ui text-xs font-extrabold text-ink">{FULL.save}</span>
+            <ul className="mt-5 grid flex-1 content-start gap-2.5 text-[15px]">
+              {FULL.items.map((t) => <li key={t} className="flex items-start gap-2.5"><FiCheck className="mt-1 shrink-0 text-acc" />{t}</li>)}
+            </ul>
+            <Link to={REGISTER} className="mt-6 block rounded-xl bg-acc px-5 py-3 text-center font-ui text-sm font-extrabold text-ink hover:brightness-105">Start 7-day free trial</Link>
+          </div>
+          {SERVICES.map(({ icon: Icon, title, games, items, addon }) => (
+            <div key={title} className="flex flex-col rounded-[22px] border border-line bg-card/95 p-6">
+              <span className="mb-3.5 grid size-10 place-items-center rounded-xl bg-acc text-ink"><Icon /></span>
+              <h3 className="text-xl">{title}</h3>
+              <p className="mt-1.5 flex items-center gap-1.5 text-sm text-mut">For <b className="rounded-full border border-line bg-card2 px-2.5 font-ui text-[13px] text-tx">{games}</b> games</p>
+              <p className="mt-5 flex flex-wrap items-end gap-2">
+                <span className="font-ui text-5xl font-extrabold leading-none">$10</span>
+                <span className="pb-1 text-mut">/ month</span>
+                <span className="pb-0.5 text-lg text-mut line-through decoration-2" aria-label="was 15 dollars">$15</span>
+              </p>
+              <span className="mt-2 self-start rounded-full bg-ok-bg px-2.5 py-0.5 font-ui text-xs font-extrabold text-ok">Save $5</span>
+              <ul className="mt-5 grid flex-1 content-start gap-2.5 text-[15px]">
+                {items.map((t) => <li key={t} className="flex items-start gap-2.5"><FiCheck className="mt-1 shrink-0 text-ok" />{t}</li>)}
+              </ul>
+              {addon && (
+                <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border-[1.5px] border-dashed border-acc bg-soft px-3 py-2.5 text-sm">
+                  <span>Add the <b className="font-ui">{addon.title}</b><br />{addon.text}</span>
+                  <b className="font-ui">{addon.price}</b>
+                </div>
+              )}
+              <Link to={REGISTER} className="mt-6 block rounded-xl border-[1.5px] border-tx px-5 py-3 text-center font-ui text-sm font-extrabold hover:bg-card2">Start free trial</Link>
+            </div>
+          ))}
+        </div>
+        <p className="mt-10 text-center text-mut"><b className="text-tx">Cheaper together:</b> the three services alone cost $30 a month. The Full plan is $25 and has no game limit.<br />To subscribe, message us on <a href={WHATSAPP_LINK} target="_blank" rel="noreferrer" className="font-bold text-tx underline">WhatsApp</a> or <a href={`mailto:${EMAIL}`} className="font-bold text-tx underline">email</a>.</p>
       </section>
 
       <footer className="relative z-10 border-t border-line bg-card/80">
