@@ -18,18 +18,18 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 const TABS = [['items', 'Items'], ['settings', 'Settings'], ['log', 'Logs']];
 const inCls = 'min-h-9 rounded-lg border border-line bg-surface px-3';
 
-function NumberInput({ value, onChange, label, step = '0.01', w = 'w-24' }) {
-  return <input aria-label={label} inputMode="decimal" step={step} className={`${w} min-h-9 rounded-lg border border-line bg-surface px-2`} value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)} />;
+function NumberInput({ value, onChange, label, step = '0.01', w = 'w-24', sm = false }) {
+  return <input aria-label={label} inputMode="decimal" step={step} className={`${w} ${sm ? 'min-h-7 px-1.5 text-sm' : 'min-h-9 px-2'} rounded-lg border border-line bg-surface`} value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)} />;
 }
 
 // The line under an item: when it last changed, whether it may change now, and the API state (same words as the extension).
 function RowNote({ id, d, state }) {
   const t = Date.now(), st = d.status, r = (d.runtime || {})[id] || {}, c = (d.config.items || {})[id];
-  if (state && /^paused$/i.test(state)) return <p className="text-sm text-mut">Paused. Auto pricing is off.</p>;
-  if (c && c.on === false) return <p className="text-sm text-mut">Switched off. Not priced. Switch it on to price it again.</p>;
-  if (r.gone) return <p className="text-sm text-warn">Gone from Eldorado. Not priced. Remove it with the x and switch on the new offer.</p>;
+  if (state && /^paused$/i.test(state)) return <p className="text-xs text-mut">Paused. Auto pricing is off.</p>;
+  if (c && c.on === false) return <p className="text-xs text-mut">Switched off. Not priced. Switch it on to price it again.</p>;
+  if (r.gone) return <p className="text-xs text-warn">Gone from Eldorado. Not priced. Remove it with the x and switch on the new offer.</p>;
   const rest = (st.priceRest || {})[id];
-  if (rest && rest > t) return <p className="text-sm text-warn">Holding until {secs(rest)}</p>;
+  if (rest && rest > t) return <p className="text-xs text-warn">Holding until {secs(rest)}</p>;
   const lg = (d.log || []).filter((l) => l.id === id && l.kind === 'change').sort((a, b) => b.ts - a.ts)[0];
   const at = r.lastChangeAt || (lg && lg.ts) || 0;
   const last = !at ? 'Never changed' : lg && lg.from != null && lg.to != null && Math.abs(lg.ts - at) < 120e3 ? `Changed ${money(lg.from)} to ${money(lg.to)}, ${ago(at)}` : `Changed ${ago(at)}`;
@@ -38,7 +38,7 @@ function RowNote({ id, d, state }) {
   const until = Math.max(nx.at > t ? nx.at : 0, apiUntil);
   const wait = until <= t ? 'Ready to change' : until === nx.at && nx.why === 'gap' ? `Next change at ${secs(nx.at)}` : until === nx.at && nx.why === 'rest' ? `This item rests until ${secs(nx.at)}` : `Waiting ${Math.max(1, Math.ceil((until - t) / 60000))} min`;
   const api = st.backoff ? [`API resting until ${clock(st.backoff.until)} (too many requests)`, true] : st.readRest ? [`Search resting until ${clock(st.readRest.until)}`, true] : ['API OK', false];
-  return <p className="flex flex-wrap gap-x-4 text-sm text-mut"><span>{last}</span><span>{wait}</span><span className={api[1] ? 'text-warn' : 'text-ok'}>{api[0]}</span></p>;
+  return <p className="flex flex-wrap gap-x-4 text-xs text-mut"><span>{last}</span><span>{wait}</span><span className={api[1] ? 'text-warn' : 'text-ok'}>{api[0]}</span></p>;
 }
 
 export default function PricingPage({ kind, view = 'list' }) {
@@ -204,23 +204,27 @@ export default function PricingPage({ kind, view = 'list' }) {
             const r = rt[id] || {};
             const noFloor = it.on !== false && !r.gone && !(num(it.floor) > 0);
             return (
-              <div key={id} className="grid gap-3 rounded-xl border border-line bg-card p-3">
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="min-w-0 flex-1">
-                    <b className="block truncate">{o?.title || it.title || (r.gone && r.gone.title) || id}</b>
-                    <small className="text-mut">{o?.game || it.game || ''}{o?.state && !/active/i.test(o.state) ? ` · ${o.state}` : ''}</small>
-                    {r.gone && <Badge tone="err">Gone</Badge>} {noFloor && <Badge tone="warn">Needs floor</Badge>} {r.action === 'error' && <Badge tone="err">Failed, see Logs</Badge>}
+              <div key={id} className="grid gap-1 rounded-xl border border-line bg-card px-3 py-2">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <div className="min-w-0 flex-1 basis-56">
+                    <b className="block truncate leading-tight">{o?.title || it.title || (r.gone && r.gone.title) || id}</b>
+                    <small className="block truncate text-mut">{o?.game || it.game || ''}{o?.state && !/active/i.test(o.state) ? ` · ${o.state}` : ''}</small>
                   </div>
-                  <Switch label={`Pricing on for ${o?.title || id}`} on={it.on !== false && !r.gone} disabled={!!r.gone} onChange={(v) => editItem(id, { on: v })} />
-                  <button className="cursor-pointer rounded-lg border border-line p-2" aria-label="Remove from auto pricing" onClick={() => editItem(id, { auto: false })}><FiX /></button>
+                  <p className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-sm">
+                    <span><span className="text-mut">Your price </span><b className="font-ui">{money(r.current ?? o?.usd ?? o?.price)}</b></span>
+                    <span><span className="text-mut">Top seller </span><b className="font-ui">{money(r.competitor?.price)}</b></span>
+                    <span><span className="text-mut">Plan </span><b className="font-ui">{r.target != null && r.action !== 'skip' ? money(r.target) : '–'}</b></span>
+                  </p>
+                  <span className="flex items-center gap-2">
+                    {r.gone && <Badge tone="err">Gone</Badge>}{noFloor && <Badge tone="warn">Needs floor</Badge>}{r.action === 'error' && <Badge tone="err">Failed, see Logs</Badge>}
+                    <Switch label={`Pricing on for ${o?.title || id}`} on={it.on !== false && !r.gone} disabled={!!r.gone} onChange={(v) => editItem(id, { on: v })} />
+                    <button className="cursor-pointer rounded-lg border border-line p-1.5" aria-label="Remove from auto pricing" onClick={() => editItem(id, { auto: false })}><FiX /></button>
+                  </span>
                 </div>
-                <div className="grid grid-cols-2 items-end gap-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
-                  <div><small className="block text-mut">Your price</small><b className="font-ui">{money(r.current ?? o?.usd ?? o?.price)}</b></div>
-                  <div><small className="block text-mut">First listed seller</small><b className="font-ui">{money(r.competitor?.price)}</b></div>
-                  <div><small className="block text-mut">Planned</small><b className="font-ui">{r.target != null && r.action !== 'skip' ? money(r.target) : '–'}</b></div>
-                  <label><small className="block text-mut">Floor</small><span className="flex items-center gap-1">$<NumberInput label="Floor price" value={it.floor} onChange={(v) => editItem(id, { floor: v })} w="w-20" /></span></label>
-                  <label><small className="block text-mut">Step under</small><span className="flex items-center gap-1">$<NumberInput label="Step under" value={it.step} onChange={(v) => editItem(id, { step: v })} w="w-20" /></span></label>
-                  <label><small className="block text-mut">Ceiling</small><span className="flex items-center gap-1">$<NumberInput label="Ceiling price" value={it.ceiling} onChange={(v) => editItem(id, { ceiling: v })} w="w-20" /></span></label>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                  <label className="flex items-center gap-1"><span className="text-mut">Floor</span>$<NumberInput sm label="Floor price" value={it.floor} onChange={(v) => editItem(id, { floor: v })} w="w-20" /></label>
+                  <label className="flex items-center gap-1"><span className="text-mut">Step</span>$<NumberInput sm label="Step under" value={it.step} onChange={(v) => editItem(id, { step: v })} w="w-16" /></label>
+                  <label className="flex items-center gap-1"><span className="text-mut">Ceiling</span>$<NumberInput sm label="Ceiling price" value={it.ceiling} onChange={(v) => editItem(id, { ceiling: v })} w="w-20" /></label>
                 </div>
                 <RowNote id={id} d={d} state={o?.state} />
               </div>
