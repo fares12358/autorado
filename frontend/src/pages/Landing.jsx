@@ -5,6 +5,25 @@ import { FaWhatsapp } from 'react-icons/fa';
 import { Logo } from '../components/ui/index.js';
 import { useFetch } from '../lib/hooks.js';
 
+// Game icons are small local files (src/assets/games/<game-name>.webp or .svg). A game without one gets a letter badge.
+const ICONS = import.meta.glob('../assets/games/*.{webp,svg}', { eager: true, query: '?url', import: 'default' });
+const iconOf = (name) => {
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const key = Object.keys(ICONS).find((k) => k.endsWith(`/${slug}.webp`) || k.endsWith(`/${slug}.svg`));
+  return key ? { url: ICONS[key], flat: key.endsWith('.svg') } : null;
+};
+
+function GameChip({ name }) {
+  const ic = iconOf(name);
+  return (
+    <li className="flex items-center gap-2 rounded-full border border-line bg-card py-1 pe-3 ps-1 text-sm">
+      {ic ? <img src={ic.url} alt="" loading="lazy" className={`size-6 shrink-0 rounded-full bg-white ${ic.flat ? 'object-contain p-1' : 'object-cover'}`} />
+        : <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-acc font-ui text-[11px] font-extrabold text-ink">{name.replace(/^the /i, '').charAt(0).toUpperCase()}</span>}
+      {name}
+    </li>
+  );
+}
+
 const EMAIL = 'fares.dev.m@gmail.com';
 const WHATSAPP = '+201122620225';
 const WHATSAPP_LINK = 'https://wa.me/201122620225';
@@ -27,7 +46,13 @@ const STEPS = [
   ['Set your prices and go', 'Check your prices, then switch the bot to Live. Offers go out on their own.'],
 ];
 
-const PLAN = ['Boosting bot for every supported game', 'Item and top-up auto-pricing', 'Item importer', 'Telegram and Discord alerts', 'Automatic chat message after each offer', 'Limits log and activity history'];
+const PARTS = [
+  { title: 'Items pricing', price: '$10', text: 'Auto-pricing for your item offers: floor, ceiling, step, and a log.' },
+  { title: 'Top-ups pricing', price: '$10', text: 'Auto-pricing for your top-up offers, with its own switch and log.' },
+  { title: 'Importer add-on', price: '+$5', text: 'Add the item importer to Items pricing: up to 100 items a day.' },
+];
+
+const PLAN = ['Boosting bot for every supported game', 'Item and top-up auto-pricing', 'Item importer, 100 items a day', 'Telegram and Discord alerts', 'Automatic chat message after each offer', 'Limits log and activity history'];
 
 // The logo as a faint square turning on its X and Z axes (three layers give it depth), plus a flat 2D copy.
 function LogoBackdrop({ className = '', strength = 1 }) {
@@ -59,13 +84,13 @@ function Games() {
       <div className="mt-8 grid gap-4 lg:grid-cols-3">
         <div className="rounded-2xl border border-line bg-card/90 p-5">
           <h3 className="text-base">Boosting bot</h3>
-          <ul className="mt-3 flex flex-wrap gap-2">{(data?.boost || []).map((n) => <li key={n} className={chip}>{n}</li>)}</ul>
+          <ul className="mt-3 flex flex-wrap gap-2">{(data?.boost || []).map((n) => <GameChip key={n} name={n} />)}</ul>
         </div>
         {[['Items', data?.items], ['Top-ups', data?.topups]].map(([title, d]) => (
           <div key={title} className="rounded-2xl border border-line bg-card/90 p-5">
             <h3 className="text-base">{title}{d ? <span className="ms-2 text-sm font-normal text-mut">{d.count} games</span> : null}</h3>
             <ul className="mt-3 flex flex-wrap gap-2">
-              {(d?.names || []).map((n) => <li key={n} className={chip}>{n}</li>)}
+              {(d?.names || []).map((n) => <GameChip key={n} name={n} />)}
               {d && d.count > d.names.length && <li className={`${chip} text-mut`}>and {d.count - d.names.length} more</li>}
             </ul>
           </div>
@@ -89,9 +114,9 @@ export default function Landing() {
         </nav>
       </header>
 
-      <section className="relative z-10 overflow-hidden bg-side text-white">
+      <section className="relative z-10 flex min-h-[calc(100svh-4.25rem)] items-center overflow-hidden bg-side text-white">
         <LogoBackdrop className="absolute inset-0" strength={1.3} />
-        <div className="relative mx-auto max-w-6xl px-4 py-16 md:py-24">
+        <div className="relative mx-auto w-full max-w-6xl px-4 py-16 md:py-24">
           <motion.h1 initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="max-w-3xl text-4xl leading-tight md:text-6xl">
             Answer every Eldorado request <span className="text-acc">in seconds.</span>
           </motion.h1>
@@ -146,23 +171,37 @@ export default function Landing() {
 
       <section id="pricing" className="relative z-10 mx-auto max-w-6xl px-4 pb-16">
         <h2 className="text-3xl">Pricing</h2>
-        <p className="mt-2 text-mut">One plan with everything in it.</p>
-        <div className="mx-auto mt-8 max-w-md rounded-3xl border-2 border-acc bg-card p-8">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xl">Autorado</h3>
-            <span className="rounded-full bg-acc px-3 py-1 font-ui text-xs font-extrabold text-ink">Save 60%</span>
+        <p className="mt-2 text-mut">Take everything, or only the part you need. Boosting is included in the Full plan.</p>
+        <div className="mt-8 grid items-start gap-4 lg:grid-cols-[1.2fr_1fr]">
+          <div className="rounded-3xl border-2 border-acc bg-card p-8">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xl">Full plan</h3>
+              <span className="rounded-full bg-acc px-3 py-1 font-ui text-xs font-extrabold text-ink">Save 60%</span>
+            </div>
+            <p className="mt-1 text-sm text-mut">All features, nothing left out.</p>
+            <p className="mt-5 flex items-end gap-3">
+              <span className="font-ui text-5xl font-extrabold">$20</span>
+              <span className="pb-1 text-mut">per month</span>
+              <span className="pb-1 text-xl text-mut line-through decoration-2" aria-label="was 50 dollars">$50</span>
+            </p>
+            <ul className="mt-6 grid gap-2 text-sm">
+              {PLAN.map((t) => <li key={t} className="flex items-start gap-2"><FiCheck className="mt-0.5 shrink-0 text-ok" />{t}</li>)}
+            </ul>
+            <Link to={REGISTER} className="mt-7 block rounded-lg bg-acc px-6 py-3 text-center font-ui font-extrabold text-ink hover:brightness-105">Start 7-day free trial</Link>
           </div>
-          <p className="mt-5 flex items-end gap-3">
-            <span className="font-ui text-5xl font-extrabold">$20</span>
-            <span className="pb-1 text-mut">per month</span>
-            <span className="pb-1 text-xl text-mut line-through decoration-2" aria-label="was 50 dollars">$50</span>
-          </p>
-          <ul className="mt-6 grid gap-2 text-sm">
-            {PLAN.map((t) => <li key={t} className="flex items-start gap-2"><FiCheck className="mt-0.5 shrink-0 text-ok" />{t}</li>)}
-          </ul>
-          <Link to={REGISTER} className="mt-7 block rounded-lg bg-acc px-6 py-3 text-center font-ui font-extrabold text-ink hover:brightness-105">Start 7-day free trial</Link>
-          <p className="mt-3 text-center text-xs text-mut">Try it free first. To subscribe, message us on WhatsApp or email.</p>
+          <div className="grid gap-4">
+            {PARTS.map((x) => (
+              <div key={x.title} className="rounded-2xl border border-line bg-card p-5">
+                <div className="flex items-baseline justify-between gap-3">
+                  <h3 className="text-base">{x.title}</h3>
+                  <p className="font-ui"><span className="text-2xl font-extrabold">{x.price}</span><span className="text-sm text-mut"> per month</span></p>
+                </div>
+                <p className="mt-1 text-sm text-mut">{x.text}</p>
+              </div>
+            ))}
+          </div>
         </div>
+        <p className="mt-6 text-center text-sm text-mut">Try everything free for 7 days first. To subscribe, message us on <a href={WHATSAPP_LINK} target="_blank" rel="noreferrer" className="font-bold text-tx underline">WhatsApp</a> or <a href={`mailto:${EMAIL}`} className="font-bold text-tx underline">email</a>.</p>
       </section>
 
       <footer className="relative z-10 border-t border-line bg-card/80">
