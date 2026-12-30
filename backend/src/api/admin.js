@@ -24,9 +24,10 @@ function permissions(v) {
   if (!v || typeof v !== 'object') throw bad('invalid_permissions');
   const out = {};
   for (const k of ['boost', 'items', 'topups', 'importer']) out[k] = v[k] === true;
-  if (!Array.isArray(v.games) || v.games.length > 100) throw bad('invalid_permissions');
-  if (v.importerPerDay !== undefined) { const n = Number(v.importerPerDay); if (!Number.isInteger(n) || n < 1 || n > 1000) throw bad('invalid_permissions'); out.importerPerDay = n; }
-  out.games = v.games.map((g) => str(g, 'game', { max: 40 }));
+    if (v.importerPerDay !== undefined) { const n = Number(v.importerPerDay); if (!Number.isInteger(n) || n < 1 || n > 1000) throw bad('invalid_permissions'); out.importerPerDay = n; }
+  const list = (a) => { if (!Array.isArray(a) || a.length > 400) throw bad('invalid_permissions'); return a.map((g) => str(g, 'game', { max: 40 })); };
+  out.games = list(v.games);
+  for (const k of ['gamesBoost', 'gamesItems', 'gamesTopups', 'gamesImporter']) if (v[k] !== undefined) out[k] = list(v[k]);
   return out;
 }
 const permList = (v) => {
