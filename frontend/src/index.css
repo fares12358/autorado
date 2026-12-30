@@ -56,3 +56,8 @@ h1, h2, h3 { font-family: var(--font-ui); font-weight: 800; margin: 0; }
   100% { transform: rotateX(52deg) rotateZ(360deg); }
 }
 @media (prefers-reduced-motion: reduce) { .lp-turn { animation: none; transform: rotateX(60deg) rotateZ(30deg); } }
+
+/* Smooth jump to a section (menu and anchor links). Off for people who asked for less motion. */
+html { scroll-behavior: smooth; }
+section[id] { scroll-margin-top: 1rem; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
