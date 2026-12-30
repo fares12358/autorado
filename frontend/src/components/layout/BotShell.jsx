@@ -1,6 +1,7 @@
 // The signed-in website, laid out like the extension's options page:
 // top bar (brand, mode switch), black side menu in groups, Save bar at the bottom while there are unsaved changes.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { api } from '../../api/client.js';
 import { NavLink, Outlet } from 'react-router-dom';
 import { FiActivity, FiBell, FiGrid, FiHome, FiKey, FiLogOut, FiMenu, FiMessageSquare, FiPlay, FiDownload, FiTag, FiUser, FiX } from 'react-icons/fi';
 import { Logo, Badge, Button, Modal, Seg } from '../ui/index.js';
@@ -8,6 +9,25 @@ import { userAuth } from '../../auth/makeAuth.jsx';
 import { useBot } from '../../settings/SettingsContext.jsx';
 import { priceState } from '../../settings/paths.js';
 import { daysLeft } from '../../lib/hooks.js';
+
+// Off/Live switch for the Item or Top-up pricing bot, in the top bar (the same bots as the pages under Items and Top-ups).
+function PricingSwitch({ kind, label }) {
+  const [mode, setMode] = useState(null);
+  const [ask, setAsk] = useState(false);
+  const load = () => api.get(`/api/me/pricing/${kind}`).then((r) => setMode(r.data.config.mode)).catch(() => {});
+  useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t); }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  const put = (m) => api.put(`/api/me/pricing/${kind}/mode`, { mode: m }).then((r) => setMode(r.data.config.mode)).catch(() => load());
+  if (!mode) return null;
+  return (
+    <div className="flex items-center gap-2"><span className="text-sm text-mut">{label}</span>
+      <Seg label={`${label} mode`} value={mode} onChange={(m) => { if (m === mode) return; if (m === 'live') setAsk(true); else put('off'); }} options={[['off', 'Off'], ['live', 'Live']]} />
+      <Modal open={ask} title={`Switch ${label} pricing to Live?`} onClose={() => setAsk(false)}>
+        <p className="mb-4 text-mut">The bot will change real prices on your Eldorado account.</p>
+        <div className="flex justify-end gap-2"><Button onClick={() => setAsk(false)}>Cancel</Button><Button variant="primary" onClick={() => { setAsk(false); put('live'); }}>Go Live</Button></div>
+      </Modal>
+    </div>
+  );
+}
 
 export function BotShell() {
   const { account, logout } = userAuth.useAuth();
@@ -65,6 +85,8 @@ export function BotShell() {
         <header className="sticky top-0 z-20 flex flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-3">
           <button className="grid size-10 cursor-pointer place-items-center rounded-lg border border-line md:hidden" onClick={() => setOpen(true)} aria-label="Open menu"><FiMenu /></button>
           <div className="flex items-center gap-2"><span className="text-sm text-mut">Boost bot</span><Seg label="Boost bot mode" value={bot.saved.mode} onChange={chooseMode} options={[['off', 'Off'], ['live', 'Live']]} /></div>
+          {perm.items && <PricingSwitch kind="items" label="Item bot" />}
+          {perm.topups && <PricingSwitch kind="topups" label="Top-up bot" />}
           {bot.S.testBuyer && <Badge tone="warn">TEST BUYER: {bot.S.testBuyer}</Badge>}
           <div className="ms-auto flex items-center gap-3">
             {a.state === 'trial' ? <Badge tone="warn">Trial: {daysLeft(a.trialEndsAt)} days left</Badge> : a.state === 'subscribed' ? <Badge tone="ok">Active</Badge> : <Badge tone="err">Expired</Badge>}
