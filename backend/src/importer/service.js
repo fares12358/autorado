@@ -12,7 +12,7 @@ import { notifyText } from '../services/alerts.js';
 const require = createRequire(import.meta.url);
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 // Only these Eldorado paths may be called from here (same list as the extension's page helper).
-const ALLOWED = /^\/api\/(authentication\/seller\/token$|v1\/item-management\/(me\/)?offers|users\/[^/?#]+\/publicByUsername$|library(\?locale=en-US|\/\d+\/CustomItem(\/attributes)?\?locale=en-US)$)/;
+const ALLOWED = /^\/api\/(authentication\/seller\/token$|v1\/item-management\/(me\/)?offers|files\/me\/Offer$|users\/[^/?#]+\/publicByUsername$|library(\?locale=en-US|\/\d+\/CustomItem(\/attributes)?\?locale=en-US)$)/;
 
 let loaded = null;
 function loadCode() {
@@ -76,7 +76,18 @@ export function createImporterService(ctx, { fetchImpl, fetchGiven = !!fetchImpl
     };
     // The extension's "page" call: { type:'itemsFetch', method, path, headers, body } -> { status, text }
     const send = async (m) => {
-      if (m.type === 'importImage') return { status: 0, text: '', error: 'Uploading your own picture is not available on the server yet. Use the pictures that come with the copied items.' };
+      if (m.type === 'importImage') { // one picture of the person's own: POST /api/files/me/Offer (multipart, field "image"), seller token
+        try {
+          const mt = String(m.mime || '').toLowerCase(), b64 = String(m.dataUrl || '').split(',')[1] || '';
+          if (!/^image\/(png|jpe?g|webp)$/.test(mt) || !b64) return { status: 0, text: '', error: 'Choose a PNG, JPG or WebP picture.' };
+          const bytes = Buffer.from(b64, 'base64');
+          if (bytes.length > 2_000_000) return { status: 0, text: '', error: 'The picture is bigger than 2 MB.' };
+          const form = new FormData(); form.append('image', new Blob([bytes], { type: mt }), String(m.name || 'image').replace(/[^\w.\-]/g, '_').slice(0, 80));
+          const res = await doFetch(`${cfg.eldoradoBase}/api/files/me/Offer`, { method: 'POST', headers: { Accept: 'application/json', Authorization: `Bearer ${await token(userId, r)}` }, body: form });
+          if (res.status === 401) r.token = null;
+          return { status: res.status, text: await res.text().catch(() => '') };
+        } catch (e) { return { status: 0, text: '', error: String(e?.message || e) }; }
+      }
       const method = String(m.method || 'GET').toUpperCase(), path = String(m.path || '');
       if (m.type !== 'itemsFetch' || !['GET', 'POST'].includes(method) || !ALLOWED.test(path) || path.includes('..')) return { status: 0, text: '', error: 'This call is not allowed.' };
       try {
@@ -114,6 +125,7 @@ export function createImporterService(ctx, { fetchImpl, fetchGiven = !!fetchImpl
     read: (u, url) => call(u, 'read', { url: String(url || '') }),
     libraries: (u, gameIds) => call(u, 'libraries', { gameIds: Array.isArray(gameIds) ? gameIds.slice(0, 20) : [] }),
     own: (u) => call(u, 'own'),
+    image: (u, file) => call(u, 'image', { dataUrl: String(file?.dataUrl || ''), name: file?.name, mime: file?.mime }),
     publish: (u, rows, confirmedFirst) => call(u, 'publish', { rows: Array.isArray(rows) ? rows.slice(0, 3000) : [], confirmedFirst: !!confirmedFirst }),
     control: (u, action, id) => call(u, 'control', { action, id }),
     // Check the rows the page holds (after the user edited them): bulk edits, errors, warnings and duplicates, all with the extension's own functions.

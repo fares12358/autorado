@@ -125,6 +125,7 @@ export function meRouter(ctx) {
   r.get('/importer/queue', async (req, res) => { const u = impOk(req); res.json({ queue: await imp.queue(u), log: await imp.log(u), state: await imp.state(u) }); });
   r.post('/importer/read', async (req, res) => res.json(await imp.read(impOk(req), req.body.url)));
   r.post('/importer/libraries', async (req, res) => res.json(await imp.libraries(impOk(req), req.body.gameIds)));
+  r.post('/importer/image', async (req, res) => res.json(await imp.image(impOk(req), req.body)));
   r.post('/importer/prepare', async (req, res) => res.json(await imp.prepare(impOk(req), req.body || {})));
   r.post('/importer/own', async (req, res) => res.json(await imp.own(impOk(req))));
   r.post('/importer/publish', async (req, res) => res.json(await imp.publish(impOk(req), req.body.rows, req.body.confirmedFirst)));

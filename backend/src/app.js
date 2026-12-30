@@ -16,7 +16,7 @@ export function createApp(ctx) {
   app.use(helmet());
   app.use(cors({ origin: ctx.cfg.siteOrigin, credentials: true }));
   app.use(['/api/me/settings', '/api/me/test'], express.json({ limit: '1mb' })); // settings files are bigger than other bodies
-  app.use(['/api/me/importer/publish', '/api/me/importer/prepare'], express.json({ limit: '6mb' })); // up to 3000 rows
+  app.use(['/api/me/importer/publish', '/api/me/importer/prepare', '/api/me/importer/image'], express.json({ limit: '6mb' })); // up to 3000 rows; one picture of up to 2 MB
   app.use('/api/me/chat-image', express.json({ limit: '2.5mb' })); // a 1.5 MB picture is about 2 MB as base64
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());

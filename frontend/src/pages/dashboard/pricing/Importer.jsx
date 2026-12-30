@@ -51,6 +51,17 @@ export default function Importer() {
     const d = await prepare(rows, { ...edit, ids: [...sel] });
     if (d) setNote(`${what} changed for ${chosen.length} selected item(s).`);
   };
+  // One picture of the person's own, uploaded once and used by all selected items.
+  const usePicture = async (file) => {
+    if (!file) return;
+    if (!chosen.length) return setErr('Select some items first.');
+    if (file.size > 2_000_000) return setErr('The picture is bigger than 2 MB.');
+    const dataUrl = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(file); });
+    const d = await run('image', () => api.post(`${URL_}/image`, { dataUrl, name: file.name, mime: file.type }));
+    if (!d) return;
+    const next = rows.map((r) => (sel.has(r.id) ? { ...r, images: [d.url], imgSets: { ...(r.imgSets || {}), ...d.sets } } : r));
+    setRows(next); await prepare(next); setNote(`Your picture is on ${chosen.length} selected item(s).`);
+  };
   const publish = async (confirmed) => {
     const send = chosen.filter((r) => !r.blocked && !r.dup);
     if (!send.length) return setErr('Nothing to publish: the selected items have problems or are already in your store.');
@@ -91,6 +102,8 @@ export default function Importer() {
               <Button onClick={() => apply({ price: rule }, 'Price')} disabled={rule.value === ''}>Apply price</Button>
               <input aria-label="Quantity" placeholder="Quantity" inputMode="numeric" className="min-h-9 w-24 rounded-lg border border-line bg-surface px-2" value={qty} onChange={(e) => setQty(e.target.value)} />
               <Button onClick={() => apply({ qty }, 'Quantity')} disabled={!qty}>Apply quantity</Button>
+              <label className="inline-flex min-h-9 cursor-pointer items-center rounded-lg border border-line bg-surface px-3 hover:border-acc-t">{busy === 'image' ? 'Uploading…' : 'Use my picture'}
+                <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { usePicture(e.target.files[0]); e.target.value = ''; }} /></label>
             </div>
           </div>
 
