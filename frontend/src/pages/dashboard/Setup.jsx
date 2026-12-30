@@ -43,12 +43,15 @@ function Backup() {
     const { data } = ask === 'import' ? await api.post('/api/me/settings/import', { settings: pending }) : await api.post('/api/me/settings/reset');
     await bot.reload();
     setAsk(null); setPending(null);
-    setMsg(ask === 'import' ? 'Imported. The bot is Off. Check your prices, then turn it Live.' : 'Settings are back to the defaults. The bot is Off.');
+    const sk = data?.skipped, left = [];
+    if (sk?.notAllowed?.length) left.push(`Not allowed for your account, left out: ${sk.notAllowed.join(', ')}.`);
+    if (sk?.unknown?.length) left.push(`Not supported here, left out: ${sk.unknown.join(', ')}.`);
+    setMsg(ask === 'import' ? `Imported. The bot is Off. Check your prices, then turn it Live. ${left.join(' ')}` : 'Settings are back to the defaults. The bot is Off.');
     return data;
   });
   return (
     <Card title="Backup" className="lg:col-span-2">
-      <p className="mb-3 text-sm text-mut">Export your games, prices and messages to a file. Import the same file (or one exported from the Chrome extension) later. Your Eldorado keys, logs and alerts are not part of it.</p>
+      <p className="mb-3 text-sm text-mut">Export your games, prices and messages to a file. Import the same file (or one exported from the Chrome extension) later. Your Eldorado keys, item and top-up pricing, alerts and logs are not part of it.</p>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" onClick={doExport}>Export settings</Button>
         <Button size="sm" onClick={() => file.current.click()}>Import settings</Button>
