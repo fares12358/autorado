@@ -50,7 +50,8 @@ test('bad settings are refused', async () => {
 });
 
 test('catalog lists games; adding a game brings its request types with empty prices', async () => {
-  const { c } = await registerUser(app, 's6@example.com');
+  const { c, user } = await registerUser(app, 's6@example.com');
+  await app.store.update('users', { id: user.id }, { permissions: { ...user.permissions, games: ['*'] } });
   const cat = (await c.get('/api/me/catalog')).body.games;
   assert.ok(cat.length >= 7);
   const g = cat.find((x) => x.id !== '17' && x.categories.length);
@@ -66,7 +67,8 @@ test('catalog lists games; adding a game brings its request types with empty pri
 });
 
 test('services describe every request type with its price boxes', async () => {
-  const { c } = await registerUser(app, 's7@example.com');
+  const { c, user } = await registerUser(app, 's7@example.com');
+  await app.store.update('users', { id: user.id }, { permissions: { ...user.permissions, games: ['*'] } });
   const lol = (await c.get('/api/me/services')).body.services.filter((s) => s.g === '17');
   assert.ok(lol.length >= 2);
   const rank = lol.find((s) => s.kind === 'lanes');

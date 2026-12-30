@@ -1,7 +1,7 @@
 // What a new account gets. Admin can change these in the admin area (settings.write).
 export const BUILT_IN_DEFAULTS = {
   trialDays: 7,
-  permissions: { boost: true, items: false, topups: false, importer: false, games: ['lol'] },
+  permissions: { boost: true, items: false, topups: false, importer: false, games: ['17'] },
 };
 
 export async function getDefaults(store, cfg) {

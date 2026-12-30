@@ -62,9 +62,9 @@ export function SettingsProvider({ children }) {
       }),
       addGame: (g) => guard(async () => { await takeGames((await api.post('/api/me/games', g)).data); say(`${g.name} added`); return true; }),
       removeGame: (id, name) => guard(async () => { await takeGames((await api.delete(`/api/me/games/${id}`)).data); say(`${name} removed`); return true; }),
-      say,
+      say, reload: load,
     };
-  }, [saved, draft, services, meta, dirty, toast, loadServices, say]);
+  }, [saved, draft, services, meta, dirty, toast, loadServices, say, load]);
 
   if (error) return <div className="p-6"><Alert tone="error">{error}</Alert></div>;
   if (!value) return <div className="grid place-items-center p-16"><Spinner /></div>;

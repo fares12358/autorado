@@ -77,3 +77,11 @@ export async function reset(ctx, realm, { email, code, password }) {
   await ctx.store.update(coll(realm), { id: acct.id }, { passwordHash: await hashPw(ctx, password) });
   await revokeAll(ctx.store, realm, acct.id); // every device signs in again
 }
+
+// Signed-in user changes their own password. Other devices are signed out by the caller.
+export async function changePassword(ctx, user, current, next) {
+  const acct = await ctx.store.findOne('users', { id: user.id });
+  if (!(await bcrypt.compare(current, acct.passwordHash))) throw new HttpError(400, 'wrong_password');
+  if (current === next) throw new HttpError(400, 'same_password');
+  await ctx.store.update('users', { id: user.id }, { passwordHash: await hashPw(ctx, next) });
+}

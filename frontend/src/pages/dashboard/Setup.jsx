@@ -1,9 +1,57 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useBot } from '../../settings/SettingsContext.jsx';
 import { api } from '../../api/client.js';
 import { Alert, Badge, Button, Card, Input, PasswordInput } from '../../components/ui/index.js';
 import { PageTitle } from '../../components/layout/PageTitle.jsx';
 import { userAuth } from '../../auth/makeAuth.jsx';
 import { fmtDate, useAction } from '../../lib/hooks.js';
+
+function Backup() {
+  const bot = useBot();
+  const file = useRef(null);
+  const [ask, setAsk] = useState(null); // 'import' | 'reset'
+  const [pending, setPending] = useState(null);
+  const [msg, setMsg] = useState('');
+  const doExport = () => {
+    const blob = new Blob([JSON.stringify(bot.saved, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = `autorado-settings-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+    URL.revokeObjectURL(a.href); setMsg('Exported your last saved settings.');
+  };
+  const pick = async (e) => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    try { setPending(JSON.parse(await f.text())); setAsk('import'); setMsg(''); } catch { setMsg('That file is not valid JSON.'); }
+  };
+  const run = useAction(async () => {
+    const { data } = ask === 'import' ? await api.post('/api/me/settings/import', { settings: pending }) : await api.post('/api/me/settings/reset');
+    await bot.reload();
+    setAsk(null); setPending(null);
+    setMsg(ask === 'import' ? 'Imported. The bot is Off. Check your prices, then turn it Live.' : 'Settings are back to the defaults. The bot is Off.');
+    return data;
+  });
+  return (
+    <Card title="Backup" className="lg:col-span-2">
+      <p className="mb-3 text-sm text-mut">Export your games, prices and messages to a file. Import the same file (or one exported from the Chrome extension) later. Your Eldorado keys, logs and alerts are not part of it.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" onClick={doExport}>Export settings</Button>
+        <Button size="sm" onClick={() => file.current.click()}>Import settings</Button>
+        <Button size="sm" variant="danger" onClick={() => { setAsk('reset'); setMsg(''); }}>Reset to defaults</Button>
+        <input ref={file} type="file" accept="application/json,.json" className="hidden" onChange={pick} />
+      </div>
+      {bot.dirty && <p className="mt-2 text-xs text-mut">You have unsaved changes. Export uses the last saved version.</p>}
+      {ask && (
+        <div className="mt-4 grid gap-3 rounded-lg border border-line p-3 text-sm">
+          <b>{ask === 'import' ? 'Replace your settings with this file?' : 'Reset all settings?'}</b>
+          <span className="text-mut">{ask === 'import' ? 'Your games, prices and messages are replaced. The bot goes Off for safety.' : 'Games, prices and messages go back to the defaults. The bot goes Off.'}</span>
+          <div className="flex gap-2"><Button size="sm" variant="primary" loading={run.loading} onClick={() => run.run()}>{ask === 'import' ? 'Import' : 'Reset'}</Button><Button size="sm" onClick={() => { setAsk(null); setPending(null); }}>Cancel</Button></div>
+          <Alert tone="error">{run.error}</Alert>
+        </div>
+      )}
+      {msg && <p className="mt-3 text-sm">{msg}</p>}
+    </Card>
+  );
+}
 
 export default function Setup() {
   const { account, reload } = userAuth.useAuth();
@@ -48,6 +96,7 @@ export default function Setup() {
           </form>
           <p className="mt-4 text-xs text-mut">We read your store name from Eldorado with these keys. One Eldorado store can belong to one account only.</p>
         </Card>
+        <Backup />
       </div>
     </>
   );

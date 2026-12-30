@@ -29,8 +29,8 @@ Slice = the pull request that brings it. "Server" = the setting is stored per us
 | Messages `#messages` | `/dashboard/messages` | S1 | [x] offer message, chat message, word buttons, live preview, chat delay, main chat image (S3). [ ] chat limit box (needs the worker) |
 | Alerts `#alerts` | `/dashboard/alerts` | S3 | [x] Telegram (chat id, Open bot, Save, Test, Remove), Discord (webhook, Save, Test, Remove; link stored encrypted, shown masked). Desktop notification: not on a website |
 | Activity `#activity`, Boost logs `#boost-logs` | `/dashboard/activity`, `/dashboard/boost?tab=logs` | S4 | [x] Runs and errors (status cells, search, kind, time, pager, Clear), 429/403 from Eldorado listed as errors, Limits tab. Items and top-ups rows come with phases 8 and 9. The worker (phase 4) fills the log. |
-| Account `#account` | `/dashboard/account` | S5 | [x] profile, subscription (basic). [ ] permissions list, change password |
-| Setup `#setup` | `/dashboard/setup` | S5 | [x] client id + secret, Test, Clear. [ ] Eldorado chat limit (measured), Backup (Export / Import / Reset), Updates (not needed) |
+| Account `#account` | `/dashboard/account` | S5 | [x] profile, subscription (days left), permissions list, change password (other devices sign out) |
+| Setup `#setup` | `/dashboard/setup` | S5 | [x] client id + secret, Test, Clear, Backup (Export / Import / Reset; import accepts an extension export, bot goes Off). [ ] Eldorado chat limit (needs worker), Updates (not needed) |
 | My items, Auto pricing, Import items | — | phases 8, 9 | permission-gated |
 | My top-ups, Top-ups Auto pricing | — | phases 8, 9 | permission-gated |
 | Popup (Off/Live, status, open settings) | the top bar | S1 | [x] covered by the top bar |
@@ -55,6 +55,8 @@ The server describes every request type for the website (`GET /api/me/services`,
 2. **S2**: price page of a request type, with Test a request.
 3. **S3 (done)**: Alerts (Telegram, Discord), chat images. "Find games from my account" moves to phase 4 (it needs the worker's Eldorado calls).
 4. **S4 (done)**: Activity and boost log (log store and reading side; the worker fills it in phase 4: `appendLog`, `appendRun`, `appendError`).
-5. **S5**: Account, Setup extras, Backup (import an extension export, export back), Arabic + English with right-to-left.
+5. **S5** (done): Account permissions + change password, Backup. **S5b** (next): Arabic + English with right-to-left.
+
+Admin games rule: an account can only add games listed in its permissions (`*` = all). Live needs the Boosting permission and unexpired access.
 6. **S6**: admin area pieces, polish, phone pass.
 Items, top-ups and the importer come with phases 8 and 9.

@@ -3,6 +3,7 @@
 import R from '../../core/src/rules.js';
 import F from '../../core/src/forms.js';
 import { bad } from '../lib/http.js';
+import { assertCanGoLive, assertGameAllowed, gameAllowed } from './permissions.js';
 
 const MODES = ['off', 'live'];
 const MAX_BYTES = 600_000;
@@ -32,8 +33,10 @@ export async function saveSettings(store, userId, incoming) {
   return write(store, userId, next);
 }
 
-export async function setMode(store, userId, mode) {
+export async function setMode(store, user, mode) {
+  const userId = user.id;
   if (!MODES.includes(mode)) throw bad('invalid_mode');
+  if (mode === 'live') assertCanGoLive(user);
   const { settings } = await loadSettings(store, userId);
   settings.mode = mode;
   return write(store, userId, settings);
@@ -46,9 +49,11 @@ export async function markPricesReviewed(store, userId) {
 }
 
 // Add a game with its request types (empty prices, so nothing is offered until the user sets them).
-export async function addGame(store, userId, { id, name, categories }) {
+export async function addGame(store, user, { id, name, categories }) {
+  const userId = user.id;
   const gid = String(id == null ? '' : id).trim();
   if (!/^\d{1,6}$/.test(gid)) throw bad('invalid_game');
+  assertGameAllowed(user, gid);
   const cats = Array.isArray(categories) ? categories : [];
   if (cats.length > 40 || cats.some((c) => !c || !/^\d{1,6}$/.test(String(c.id)))) throw bad('invalid_game');
   const { settings } = await loadSettings(store, userId);
@@ -65,14 +70,35 @@ export async function removeGame(store, userId, id) {
 }
 
 // The games the website can offer in "Add a game": every game with its request types, from the extension's own form list.
-export function catalog() {
+export function catalog(user) {
   const out = [];
   for (const [id, g] of Object.entries(F.GAMES)) {
-    out.push({ id, name: g.name, categories: Object.entries(g.categories).map(([cid, c]) => ({ id: cid, name: c.name })) });
+    out.push({ id, allowed: gameAllowed(user, id), name: g.name, categories: Object.entries(g.categories).map(([cid, c]) => ({ id: cid, name: c.name })) });
   }
   const lol = R.DEFAULT_SETTINGS.games['17'];
   if (lol && !out.some((g) => g.id === '17')) {
-    out.push({ id: '17', name: lol.name, categories: Object.entries(lol.categories).filter(([k]) => /^\d+$/.test(k)).map(([cid, c]) => ({ id: cid, name: c.name })) });
+    out.push({ id: '17', allowed: gameAllowed(user, '17'), name: lol.name, categories: Object.entries(lol.categories).filter(([k]) => /^\d+$/.test(k)).map(([cid, c]) => ({ id: cid, name: c.name })) });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// Backup: replace settings with an exported file. The bot goes Off and prices must be reviewed again.
+// Games this account may not use are left out.
+export async function importSettings(store, user, incoming) {
+  if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming) || (!incoming.games && !incoming.pricing && !incoming.message && !incoming.mode)) throw bad('not_settings_file');
+  if (JSON.stringify(incoming).length > MAX_BYTES) throw bad('settings_too_big');
+  const next = R.mergeSettings(incoming);
+  for (const id of Object.keys(next.games || {})) if (!gameAllowed(user, id)) delete next.games[id];
+  next.mode = 'off';
+  next.pricesReviewed = false;
+  next.message = String(next.message).slice(0, 500);
+  return write(store, user.id, next);
+}
+
+// Back to the defaults (games, prices, messages). The bot goes Off.
+export async function resetSettings(store, user) {
+  const next = R.mergeSettings(null);
+  for (const id of Object.keys(next.games || {})) if (!gameAllowed(user, id)) delete next.games[id];
+  next.mode = 'off';
+  return write(store, user.id, next);
 }

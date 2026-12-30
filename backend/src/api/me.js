@@ -1,7 +1,8 @@
 // /api/me : the signed-in user's own account, Setup (Eldorado keys) and Limits.
 import { Router } from 'express';
-import { bad, notFound, str } from '../lib/http.js';
-import { requireRealm } from '../lib/session.js';
+import { bad, notFound, password, str } from '../lib/http.js';
+import { requireRealm, revokeAll, startSession } from '../lib/session.js';
+import { changePassword } from '../services/accounts.js';
 import { publicUser } from './present.js';
 import { credentialStatus, submitCredentials, removeCredentials } from '../services/stores.js';
 import { listLimitEvents } from '../services/limits.js';
@@ -10,7 +11,7 @@ import { clearActivity, clearLogs, listActivity, listLogs, resetStart } from '..
 import { alertStatus, saveTelegram, saveDiscord, testTelegram, testDiscord } from '../services/alerts.js';
 import { listImages, readImage, removeImage, saveImage } from '../services/chatImages.js';
 import { describeAll, testRequest } from '../services/serviceInfo.js';
-import { loadSettings, saveSettings, setMode, markPricesReviewed, addGame, removeGame, catalog } from '../services/botSettings.js';
+import { loadSettings, saveSettings, setMode, markPricesReviewed, importSettings, resetSettings, addGame, removeGame, catalog } from '../services/botSettings.js';
 
 export function meRouter(ctx) {
   const r = Router();
@@ -42,8 +43,10 @@ export function meRouter(ctx) {
   // Boost settings: the server holds them, the website edits them.
   r.get('/settings', async (req, res) => res.json(await loadSettings(store, req.user.id)));
   r.put('/settings', async (req, res) => res.json(await saveSettings(store, req.user.id, req.body.settings)));
-  r.put('/mode', async (req, res) => res.json(await setMode(store, req.user.id, req.body.mode)));
+  r.put('/mode', async (req, res) => res.json(await setMode(store, req.user, req.body.mode)));
   r.post('/settings/prices-reviewed', async (req, res) => res.json(await markPricesReviewed(store, req.user.id)));
+  r.post('/settings/import', async (req, res) => res.json(await importSettings(store, req.user, req.body.settings)));
+  r.post('/settings/reset', async (req, res) => res.json(await resetSettings(store, req.user)));
   r.get('/services', async (req, res) => res.json({ services: describeAll((await loadSettings(store, req.user.id)).settings) }));
   r.post('/test', (req, res) => {
     const { g, c, values } = req.body;
@@ -51,8 +54,8 @@ export function meRouter(ctx) {
     if (!S.games[g] || !S.games[g].categories[c] || !values || typeof values !== 'object') throw bad('invalid_test');
     res.json(testRequest(S, String(g), String(c), values));
   });
-  r.get('/catalog', (_req, res) => res.json({ games: catalog(), deliveryOptions: R.DELIVERY_OPTIONS, ranks: R.RANKS }));
-  r.post('/games', async (req, res) => res.json(await addGame(store, req.user.id, req.body)));
+  r.get('/catalog', (req, res) => res.json({ games: catalog(req.user), deliveryOptions: R.DELIVERY_OPTIONS, ranks: R.RANKS }));
+  r.post('/games', async (req, res) => res.json(await addGame(store, req.user, req.body)));
   r.delete('/games/:id', async (req, res) => res.json(await removeGame(store, req.user.id, req.params.id)));
 
   // Alerts: Telegram chat id and Discord webhook (the webhook link is stored encrypted and never sent back whole).
@@ -80,6 +83,15 @@ export function meRouter(ctx) {
   r.post('/logs/reset-start', async (req, res) => { await resetStart(store, req.user.id); res.json({ ok: true }); });
   r.get('/activity', async (req, res) => res.json(await listActivity(store, req.user.id, req.query)));
   r.delete('/activity', async (req, res) => { await clearActivity(store, req.user.id); res.json({ ok: true }); });
+
+  r.post('/password', async (req, res) => {
+    const current = str(req.body.currentPassword, 'password', { max: 200 });
+    const next = password(req.body.newPassword);
+    await changePassword(ctx, req.user, current, next);
+    await revokeAll(store, 'user', req.user.id); // other devices sign in again
+    await startSession(ctx, res, 'user', req.user.id); // this one stays signed in
+    res.json({ ok: true });
+  });
 
   r.get('/limits', async (req, res) => res.json({ events: await listLimitEvents(store, { userId: req.user.id }, 100) }));
   return r;
