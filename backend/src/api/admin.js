@@ -5,9 +5,10 @@ import { bad, email, notFound, password, str, forbidden, unauthorized, conflict 
 import { requireRealm, revokeAll } from '../lib/session.js';
 import { loadAdminAccess, PERMISSIONS, SECTIONS } from '../services/rbac.js';
 import { adminUserRow, publicAdmin } from './present.js';
-import { getDefaults, saveDefaults } from '../services/defaults.js';
+import { accessState, getDefaults, saveDefaults } from '../services/defaults.js';
 import { approveClaim, rejectClaim, credentialStatus } from '../services/stores.js';
 import { listLimitEvents } from '../services/limits.js';
+import { catalog, loadSettings } from '../services/botSettings.js';
 import { DuplicateKeyError } from '../store/schema.js';
 
 const date = (v) => {
@@ -47,6 +48,20 @@ export function adminRouter(ctx) {
 
   r.get('/meta', signedIn, (_req, res) => res.json({ permissions: PERMISSIONS, sections: SECTIONS }));
 
+  // Numbers for the overview page.
+  r.get('/stats', ...need('users.read'), async (_req, res) => {
+    const users = (await store.find('users', {}, { limit: 5000 })).filter((u) => u.status !== 'pending');
+    const by = { trial: 0, subscribed: 0, expired: 0 };
+    for (const u of users) by[accessState(u)] += 1;
+    const live = (await store.find('userSettings', {}, { limit: 5000 })).filter((x) => x.value?.mode === 'live').length;
+    const since = new Date(Date.now() - 864e5);
+    const limits = await store.count('limitEvents', { at: { $gte: since } });
+    res.json({ users: users.length, banned: users.filter((u) => u.status === 'banned').length, ...by, live, limits24h: limits });
+  });
+
+  // Games the admin can allow (id + name only).
+  r.get('/games', signedIn, (_req, res) => res.json({ games: catalog({ permissions: { games: ['*'] } }).map((g) => ({ id: g.id, name: g.name })) }));
+
   // ----- users
   r.get('/users', ...need('users.read'), async (req, res) => {
     const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
@@ -56,7 +71,8 @@ export function adminRouter(ctx) {
   r.get('/users/:id', ...need('users.read'), async (req, res) => {
     const u = await store.findOne('users', { id: req.params.id });
     if (!u) throw notFound();
-    res.json({ user: adminUserRow(u), setup: await credentialStatus(store, u) });
+    const { settings } = await loadSettings(store, u.id);
+    res.json({ user: adminUserRow(u), setup: await credentialStatus(store, u), bot: { mode: settings.mode, games: Object.values(settings.games || {}).filter((g) => g.enabled).map((g) => g.name) } });
   });
   r.patch('/users/:id', ...need('users.write'), async (req, res) => {
     const u = await store.findOne('users', { id: req.params.id });
@@ -75,6 +91,15 @@ export function adminRouter(ctx) {
     if (set.status === 'banned') await revokeAll(store, 'user', u.id);
     await audit(req, 'user.update', u.id);
     res.json({ user: adminUserRow(await store.findOne('users', { id: u.id })) });
+  });
+
+  // Sign the account out on every device.
+  r.post('/users/:id/logout', ...need('users.write'), async (req, res) => {
+    const u = await store.findOne('users', { id: req.params.id });
+    if (!u) throw notFound();
+    await revokeAll(store, 'user', u.id);
+    await audit(req, 'user.logout', u.id);
+    res.json({ ok: true });
   });
 
   // ----- defaults for new accounts
