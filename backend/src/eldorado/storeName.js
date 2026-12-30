@@ -1,7 +1,9 @@
 // Reads the seller's store name from Eldorado with the user's own client id and secret.
 //   off  : refuses (default).
 //   fake : dev only, store name = "store-<clientId>". A client id starting with "bad" fails like a wrong key.
-//   real : token call, then the store name from the token itself or from GET /api/users/me (see below).
+//   real : token call, then GET /api/users/me with the Bearer token: its `username` is the store name
+//          (verified by fares on a real account, 2026-12-30; the token itself carries no name).
+//          A name claim inside the token is only a fallback in case that call ever changes.
 import { HttpError } from '../lib/http.js';
 import { createEldoradoClient, EldoradoError } from './client.js';
 
@@ -41,9 +43,8 @@ export function createEldorado(cfg, { client } = {}) {
       async readStoreName({ clientId, clientSecret }) {
         try {
           const { accessToken } = await api.getToken({ clientId, clientSecret });
-          const fromToken = storeNameFromClaims(claimsOf(accessToken));
-          if (fromToken) return fromToken;
-          return storeNameFromProfile(await api.get(accessToken, '/api/users/me'));
+          const fromProfile = storeNameFromProfile(await api.get(accessToken, '/api/users/me'));
+          return fromProfile || storeNameFromClaims(claimsOf(accessToken));
         } catch (e) {
           throw mapError(e);
         }

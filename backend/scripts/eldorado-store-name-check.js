@@ -1,4 +1,5 @@
 // READ-ONLY check: which Eldorado answer gives the seller's store name when we only have the seller token?
+// (Result on a real account, 2026-12-30: the token has no name; GET /api/users/me `username` is the store name.)
 //   1. POST /api/authentication/seller/token  (the same call the bot makes)
 //   2. looks at the NAMES of the fields inside the token (and shows the value only of name-like fields)
 //   3. GET /api/users/me with the Bearer token (no cookie): status and field names only, plus the username value

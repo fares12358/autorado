@@ -1,0 +1,78 @@
+// Per-user boost settings. The server holds the one true copy; the website only edits it.
+// Shape and defaults come from core/ (the extension's own rules.js), so a settings file is the same on both sides.
+import R from '../../core/src/rules.js';
+import F from '../../core/src/forms.js';
+import { bad } from '../lib/http.js';
+
+const MODES = ['off', 'live'];
+const MAX_BYTES = 600_000;
+
+export async function loadSettings(store, userId) {
+  const row = await store.findOne('userSettings', { userId });
+  return { settings: R.mergeSettings(row && row.value), updatedAt: row ? row.updatedAt : null };
+}
+
+async function write(store, userId, value) {
+  const row = await store.findOne('userSettings', { userId });
+  const updatedAt = new Date();
+  if (row) await store.update('userSettings', { id: row.id }, { value, updatedAt });
+  else await store.insert('userSettings', { userId, value, updatedAt });
+  return { settings: value, updatedAt };
+}
+
+// Save from the Save bar. Mode and "prices reviewed" are set by their own calls, never by this one.
+export async function saveSettings(store, userId, incoming) {
+  if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) throw bad('invalid_settings');
+  if (JSON.stringify(incoming).length > MAX_BYTES) throw bad('settings_too_big');
+  const { settings: current } = await loadSettings(store, userId);
+  const next = R.mergeSettings(incoming);
+  next.mode = current.mode;
+  next.pricesReviewed = current.pricesReviewed;
+  next.message = String(next.message).slice(0, 500);
+  return write(store, userId, next);
+}
+
+export async function setMode(store, userId, mode) {
+  if (!MODES.includes(mode)) throw bad('invalid_mode');
+  const { settings } = await loadSettings(store, userId);
+  settings.mode = mode;
+  return write(store, userId, settings);
+}
+
+export async function markPricesReviewed(store, userId) {
+  const { settings } = await loadSettings(store, userId);
+  settings.pricesReviewed = true;
+  return write(store, userId, settings);
+}
+
+// Add a game with its request types (empty prices, so nothing is offered until the user sets them).
+export async function addGame(store, userId, { id, name, categories }) {
+  const gid = String(id == null ? '' : id).trim();
+  if (!/^\d{1,6}$/.test(gid)) throw bad('invalid_game');
+  const cats = Array.isArray(categories) ? categories : [];
+  if (cats.length > 40 || cats.some((c) => !c || !/^\d{1,6}$/.test(String(c.id)))) throw bad('invalid_game');
+  const { settings } = await loadSettings(store, userId);
+  R.addGame(settings, gid, String(name || '').slice(0, 80) || undefined, cats.map((c) => ({ id: String(c.id), name: String(c.name || '').slice(0, 80) })));
+  return write(store, userId, settings);
+}
+
+export async function removeGame(store, userId, id) {
+  const { settings } = await loadSettings(store, userId);
+  const g = settings.games && settings.games[String(id)];
+  if (!g) throw bad('invalid_game');
+  g.enabled = false;
+  return write(store, userId, settings);
+}
+
+// The games the website can offer in "Add a game": every game with its request types, from the extension's own form list.
+export function catalog() {
+  const out = [];
+  for (const [id, g] of Object.entries(F.GAMES)) {
+    out.push({ id, name: g.name, categories: Object.entries(g.categories).map(([cid, c]) => ({ id: cid, name: c.name })) });
+  }
+  const lol = R.DEFAULT_SETTINGS.games['17'];
+  if (lol && !out.some((g) => g.id === '17')) {
+    out.push({ id: '17', name: lol.name, categories: Object.entries(lol.categories).filter(([k]) => /^\d+$/.test(k)).map(([cid, c]) => ({ id: cid, name: c.name })) });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}

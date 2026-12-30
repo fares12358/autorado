@@ -77,7 +77,7 @@ cd backend
 node scripts/eldorado-store-name-check.js
 ```
 
-Type the client ID and the secret (the secret is hidden). Send back the lines it prints; they contain no keys. It tells us whether the store name comes from the token or from `GET /api/users/me`.
+Type the client ID and the secret (the secret is hidden). Send back the lines it prints; they contain no keys. Result already known (checked on a real account): the token has no name, and `GET /api/users/me` gives it in `username`. The server uses that.
 
 To use the real Eldorado in the Setup page locally, set `ELDORADO_MODE=real` in `backend/.env` (instead of `fake`). Setup then needs real keys, reads the store name from Eldorado and applies the one-store-per-account rule. The bot still sends nothing (the worker is phase 4).
 

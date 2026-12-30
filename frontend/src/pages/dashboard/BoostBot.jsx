@@ -1,0 +1,58 @@
+import { Link } from 'react-router-dom';
+import { Alert, Badge, Card, SetRow, Switch } from '../../components/ui/index.js';
+import { PageTitle } from '../../components/layout/PageTitle.jsx';
+import { useBot } from '../../settings/SettingsContext.jsx';
+import { plural, priceState } from '../../settings/paths.js';
+
+const HELP = { off: 'The bot does nothing.', live: 'Sends real offers and chat messages.' };
+
+export function NumberBox({ value, onChange, unit, label, min = 0 }) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      <input type="number" min={min} aria-label={label} value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? 0 : Math.max(min, Number(e.target.value)))}
+        className="min-h-10 w-24 rounded-lg border border-line bg-surface px-3 py-2 text-tx focus:border-acc-t" />
+      {unit && <span className="text-sm text-mut">{unit}</span>}
+    </span>
+  );
+}
+
+export default function BoostBot() {
+  const bot = useBot();
+  const { S, services } = bot;
+  const games = Object.entries(S.games).filter(([, g]) => g.enabled);
+  const on = games.filter(([, g]) => g.active !== false);
+  const need = services.filter((d) => priceState(d, S).tone === 'need' && S.games[d.g].active !== false).length;
+  const cell = (t, v, s) => <div className="rounded-xl border border-line bg-card p-3"><dt className="text-xs text-mut">{t}</dt><dd className="font-ui text-xl font-extrabold">{v}</dd><small className="text-mut">{s}</small></div>;
+  return (
+    <>
+      <PageTitle title="Boost bot"><Link to="/dashboard/games" className="rounded-lg border border-line px-3 py-2 text-sm hover:border-acc-t md:hidden">Boost games</Link></PageTitle>
+      <p className="-mt-3 mb-4 text-mut">{HELP[bot.saved.mode]}</p>
+      {bot.saved.mode === 'live' && !bot.saved.pricesReviewed && (
+        <div className="mb-4"><Alert tone="info">
+          <span>Live is on, but you have not confirmed your prices yet. The prices in a new account are examples. </span>
+          <button className="cursor-pointer font-semibold underline" onClick={bot.reviewPrices}>My prices are right</button>
+        </Alert></div>
+      )}
+      <dl className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+        {cell('Mode', bot.saved.mode === 'live' ? 'Live' : 'Off', bot.saved.mode === 'live' ? 'Sends real offers' : 'Does nothing')}
+        {cell('Games on', `${on.length} of ${games.length}`, need ? plural(need, 'request type') + ' without prices' : games.length ? 'All prices set' : 'Add your first game')}
+        {cell('Check every', `${Number(S.pollSeconds) || 5} s`, bot.saved.mode === 'off' ? 'The bot is off' : 'When the bot runs')}
+        {cell('Offer limit', +S.maxOffersPerDay ? `${S.maxOffersPerDay} a day` : 'None', +S.maxOffersPerHour ? `${S.maxOffersPerHour} an hour` : 'No hourly limit')}
+      </dl>
+      <Card title="How the bot runs">
+        <SetRow title="Check for new requests every"><NumberBox label="Seconds" unit="seconds" min={1} value={S.pollSeconds} onChange={(v) => bot.set('pollSeconds', v)} /></SetRow>
+        <SetRow title="Most offers per hour" help="Empty or 0 means no limit."><NumberBox label="Offers per hour" unit="offers" value={S.maxOffersPerHour} onChange={(v) => bot.set('maxOffersPerHour', v)} /></SetRow>
+        <SetRow title="Most offers per day" help="Empty or 0 means no limit."><NumberBox label="Offers per day" unit="offers" value={S.maxOffersPerDay} onChange={(v) => bot.set('maxOffersPerDay', v)} /></SetRow>
+        <SetRow title="Turn off when Eldorado refuses an offer" help="Recommended. You see the reason on Home."><Switch label="Stop on error" on={S.stopOnError} onChange={(v) => bot.set('stopOnError', v)} /></SetRow>
+        <SetRow title="Skip muted buyers"><Switch label="Skip muted buyers" on={S.skipMuted} onChange={(v) => bot.set('skipMuted', v)} /></SetRow>
+        <SetRow title="Answer requests that were already open" help="Off means only requests that arrive after the bot starts."><Switch label="Open requests" on={S.processExistingOnStart} onChange={(v) => bot.set('processExistingOnStart', v)} /></SetRow>
+        <SetRow title="Test with one buyer only" help="The bot ignores everyone else while a name is here.">
+          <input aria-label="Test buyer" placeholder="Buyer name" value={S.testBuyer || ''} onChange={(e) => bot.set('testBuyer', e.target.value)}
+            className="min-h-10 w-48 rounded-lg border border-line bg-surface px-3 py-2 text-tx focus:border-acc-t" />
+        </SetRow>
+        <SetRow title="Offer alerts" help="Telegram and Discord."><Link to="/dashboard/alerts" className="rounded-lg border border-line px-3 py-2 text-sm hover:border-acc-t">Open Alerts</Link></SetRow>
+      </Card>
+      <p className="mt-4"><Badge tone="idle">The bot itself starts working in a later step. Settings you save here are kept on the server.</Badge></p>
+    </>
+  );
+}
