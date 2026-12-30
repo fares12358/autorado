@@ -1,4 +1,5 @@
 // /api/admin : the admin area. Every route needs a permission; sections can be switched off per admin account.
+import { ALL_GAMES } from '../services/games.js';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { bad, email, notFound, password, str, forbidden, unauthorized, conflict } from '../lib/http.js';
@@ -87,7 +88,7 @@ export function adminRouter(ctx) {
   });
 
   // Games the admin can allow (id + name only).
-  r.get('/games', signedIn, (_req, res) => res.json({ games: catalog({ permissions: { games: ['*'] } }).map((g) => ({ id: g.id, name: g.name })) }));
+  r.get('/games', signedIn, (_req, res) => res.json({ games: ALL_GAMES }));
 
   // ----- users
   r.get('/users', ...need('users.read'), async (req, res) => {

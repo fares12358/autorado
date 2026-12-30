@@ -1,0 +1,2765 @@
+[
+{
+"id": "429",
+"name": "+1 Speed Keyboard Escape",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "77",
+"name": "8 Ball Pool",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "265",
+"name": "99 Nights in the Forest",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "406",
+"name": "A Universal Time",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "486",
+"name": "ABA",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "375",
+"name": "Abyss",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "201",
+"name": "Adopt Me",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": true,
+"bot": false
+},
+{
+"id": "360",
+"name": "Aion 2",
+"boost": true,
+"items": false,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "41",
+"name": "Albion Online",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "261",
+"name": "All Star Tower Defense X",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "269",
+"name": "Amazon",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "488",
+"name": "Anarchia SMP",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "478",
+"name": "Aniimo",
+"boost": true,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "150",
+"name": "Animal Crossing: New Horizons",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "229",
+"name": "Anime Adventures",
+"boost": true,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "415",
+"name": "Anime Apocalypse",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "431",
+"name": "Anime Astral Simulator",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "404",
+"name": "Anime Card Clash",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "446",
+"name": "Anime Card Farm",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "545",
+"name": "Anime Champions X",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "539",
+"name": "Anime Crusaders X",
+"boost": true,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "200",
+"name": "Anime Defenders",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "476",
+"name": "Anime Dice",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "510",
+"name": "Anime Dimensions Simulator",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "288",
+"name": "Anime Eternal",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "440",
+"name": "Anime Expeditions",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "348",
+"name": "Anime Fighting Simulator: Endless",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "256",
+"name": "Anime Last Stand",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "453",
+"name": "Anime Origins",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "552",
+"name": "Anime Pixel Legends",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "433",
+"name": "Anime Squadron",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "212",
+"name": "Anime Vanguards",
+"boost": true,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "417",
+"name": "Anime Warriors 3",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "494",
+"name": "Anime Zero",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "33",
+"name": "Apex Legends",
+"boost": true,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "319",
+"name": "Arc Raiders",
+"boost": true,
+"items": true,
+"topups": false,
+"importer": true,
+"bot": true
+},
+{
+"id": "508",
+"name": "ArcheAge Chronicles",
+"boost": true,
+"items": false,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "321",
+"name": "Arena Breakout",
+"boost": true,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "320",
+"name": "Arena Breakout: Infinite",
+"boost": true,
+"items": false,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "34",
+"name": "ARK: Survival Ascended",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "358",
+"name": "Arknights: Endfield",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "567",
+"name": "Ascendia Online",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "345",
+"name": "Attack on Titan Revolution",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "541",
+"name": "Azur Promilia",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "356",
+"name": "Baddies",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "492",
+"name": "Ball VS Ball",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "511",
+"name": "Basketball Legends",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "248",
+"name": "Battlefield",
+"boost": true,
+"items": false,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "394",
+"name": "Be a Lucky Block",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "454",
+"name": "Bedwars",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "347",
+"name": "Bee Swarm Simulator",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "543",
+"name": "Beyond Nen",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "382",
+"name": "BGMI",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "281",
+"name": "Bigo Live",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "398",
+"name": "Bite by Night",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "381",
+"name": "Bizarre Lineage",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "24",
+"name": "Black Desert Online",
+"boost": true,
+"items": false,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "203",
+"name": "Blade Ball",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "271",
+"name": "Blood Strike",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "386",
+"name": "Bloodlines",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "202",
+"name": "Blox Fruits",
+"boost": true,
+"items": true,
+"topups": false,
+"importer": true,
+"bot": false
+},
+{
+"id": "392",
+"name": "BloxStrike",
+"boost": false,
+"items": true,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "230",
+"name": "Blue Lock: Rivals",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "277",
+"name": "Borderlands 4",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "56",
+"name": "Brawl Stars",
+"boost": true,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "359",
+"name": "Break a Lucky Block",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "499",
+"name": "Break and Steal an Egg",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "399",
+"name": "bridger: Western",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "428",
+"name": "Broken Blade",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "238",
+"name": "Bubble Gum Simulator INFINITY",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "427",
+"name": "Build a Ring Farm",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "284",
+"name": "Build a Zoo",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "566",
+"name": "Build an AI",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "35",
+"name": "Call of Duty",
+"boost": true,
+"items": true,
+"topups": true,
+"importer": false,
+"bot": true
+},
+{
+"id": "59",
+"name": "Call of Duty Mobile",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "504",
+"name": "Cameraman Tower Defense",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "449",
+"name": "Capybaras vs Plants",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "373",
+"name": "Case Paradise",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "367",
+"name": "Catch And Tame",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "385",
+"name": "ChatGPT",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "493",
+"name": "Chicken SMP",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "557",
+"name": "Chop a Tree and Grow an Egg",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "18",
+"name": "Clash of Clans",
+"boost": true,
+"items": true,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "52",
+"name": "Clash Royale",
+"boost": true,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "507",
+"name": "Clover RPG",
+"boost": false,
+"items": true,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "496",
+"name": "Cloverlines",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "485",
+"name": "Command An Army",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "20",
+"name": "Counter-Strike 2",
+"boost": true,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "280",
+"name": "Creatures of Sonaria",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "253",
+"name": "Crunchyroll",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "352",
+"name": "Da Hood",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "128",
+"name": "Dark and Darker",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "47",
+"name": "Dead By Daylight",
+"boost": true,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "214",
+"name": "Deadlock",
+"boost": true,
+"items": false,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "501",
+"name": "Deep Fishing",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "455",
+"name": "Deepwoken",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "502",
+"name": "Defeat Anime RNG",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "233",
+"name": "Delta Force",
+"boost": true,
+"items": true,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "44",
+"name": "Destiny 2",
+"boost": true,
+"items": true,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "355",
+"name": "Devil Hunter",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "506",
+"name": "Dhub Hunting",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "95",
+"name": "Diablo 2: Resurrected",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "132",
+"name": "Diablo 4",
+"boost": true,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "217",
+"name": "Discord",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "278",
+"name": "DonutSMP",
+"boost": true,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "491",
+"name": "DOORS",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "43",
+"name": "Dota 2",
+"boost": true,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "448",
+"name": "Drag Drive Simulator",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "544",
+"name": "Dragon Soul RPG",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "538",
+"name": "Dream Car Collection",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "257",
+"name": "Dune: Awakening",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "471",
+"name": "Dungeon Lootr",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "464",
+"name": "Dungeon Quest Reborn",
+"boost": true,
+"items": false,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "270",
+"name": "EA Play",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "142",
+"name": "EA Sports FC",
+"boost": true,
+"items": true,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "183",
+"name": "eFootball 2027",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "111",
+"name": "Elden Ring",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "3",
+"name": "Elder Scrolls Online",
+"boost": false,
+"items": true,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "19",
+"name": "Escape from Tarkov",
+"boost": true,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "351",
+"name": "Escape Tsunami For Brainrots",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "505",
+"name": "Evade",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "4",
+"name": "EVE Online",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "434",
+"name": "Evomon",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "22",
+"name": "Fallout 76",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "456",
+"name": "Fight in a School",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "219",
+"name": "Fisch",
+"boost": true,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "465",
+"name": "Fish an Anime RNG",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "318",
+"name": "Fish It!",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "391",
+"name": "Flee the Facility",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "16",
+"name": "Fortnite",
+"boost": true,
+"items": true,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "414",
+"name": "Forza Horizon 6",
+"boost": true,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "438",
+"name": "Gakuran",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "268",
+"name": "Garden Tower Defense",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "46",
+"name": "Garena Free Fire",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "39",
+"name": "Genshin Impact",
+"boost": true,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "469",
+"name": "Grand Blue",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "324",
+"name": "Grand Piece Online",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "460",
+"name": "Greedy Growers",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "243",
+"name": "Grow a Garden",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "430",
+"name": "Grow a Garden 2",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "99",
+"name": "Growtopia",
+"boost": false,
+"items": true,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "51",
+"name": "Guild Wars 2",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "139",
+"name": "Hay Day",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "444",
+"name": "Haze Seas",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "137",
+"name": "Honkai: Star Rail",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "249",
+"name": "Honor of Kings",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "422",
+"name": "HugoSMP",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "497",
+"name": "Huss Valley",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "349",
+"name": "Hypershot",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "173",
+"name": "Identity V",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "472",
+"name": "Idle Mafia Game",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "263",
+"name": "Ink Game",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "487",
+"name": "InPvP",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "458",
+"name": "Iron Soul: Dungeon",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "236",
+"name": "Jailbreak",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "231",
+"name": "Jujutsu Infinite",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "468",
+"name": "Jujutsu: Zero",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "517",
+"name": "Junk Mechanics",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "396",
+"name": "KAIZEN",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "408",
+"name": "Kick a Lucky Block",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "223",
+"name": "King Legacy",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "457",
+"name": "Knife Duels",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "338",
+"name": "Knight Online",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "376",
+"name": "Knockout",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "509",
+"name": "Kukirin Life",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "562",
+"name": "Last Z: Survival Shooter",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "17",
+"name": "League of Legends",
+"boost": true,
+"items": true,
+"topups": true,
+"importer": false,
+"bot": true
+},
+{
+"id": "53",
+"name": "League of Legends: Wild Rift",
+"boost": true,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "480",
+"name": "Legacy Piece",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "558",
+"name": "Link Start",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "50",
+"name": "Lost Ark",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "484",
+"name": "Lumber Tycoon 2",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "227",
+"name": "Marvel Rivals",
+"boost": true,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "335",
+"name": "Metin2",
+"boost": false,
+"items": true,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "315",
+"name": "Miliastra Wonderland",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "443",
+"name": "Mine a Mountain",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "61",
+"name": "Minecraft",
+"boost": true,
+"items": true,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "421",
+"name": "Mini War",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "442",
+"name": "Mistfall Hunter",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "55",
+"name": "Mobile Legends",
+"boost": true,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "215",
+"name": "Monopoly Go",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "518",
+"name": "Monster Hunter Outlanders",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "459",
+"name": "Murder Duels",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "204",
+"name": "Murder Mystery 2",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": true,
+"bot": false
+},
+{
+"id": "346",
+"name": "Murderers VS Sheriffs DUELS",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "462",
+"name": "Muscle Legends",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "498",
+"name": "My Anime Mine",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "568",
+"name": "Native Southerner",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "519",
+"name": "Net a Fish",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "400",
+"name": "Neverness to Everness",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "242",
+"name": "Nintendo",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "416",
+"name": "Noob Tower Defense",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "561",
+"name": "Once Human",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "555",
+"name": "Operation Z-Day",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "10",
+"name": "OSRS",
+"boost": true,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "27",
+"name": "Overwatch",
+"boost": true,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "2",
+"name": "Path of Exile",
+"boost": true,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "220",
+"name": "Path of Exile 2",
+"boost": true,
+"items": true,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "475",
+"name": "Peroxide",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "199",
+"name": "Pet Simulator 99",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "549",
+"name": "Petit Planet",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "213",
+"name": "Pets Go",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "503",
+"name": "Pixel Lineage",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "285",
+"name": "Plants vs Brainrots",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "45",
+"name": "PlayerUnknown's Battlegrounds",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "104",
+"name": "PlayStation",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "357",
+"name": "Point Blank",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "57",
+"name": "Pokemon Go",
+"boost": true,
+"items": true,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "328",
+"name": "Pokemon Legends: Z-A",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "226",
+"name": "Pokemon TCG Pocket",
+"boost": false,
+"items": true,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "273",
+"name": "Poppo Live",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "513",
+"name": "Practical Basketball",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "21",
+"name": "PUBG Mobile",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "48",
+"name": "Rainbow Six Siege X",
+"boost": true,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "489",
+"name": "Rapy SMP",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "393",
+"name": "Re:Rangers X",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "565",
+"name": "Reverse Tower Defense",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "481",
+"name": "Ride A Pet",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "445",
+"name": "RNG Heroes",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "515",
+"name": "ROB RUN",
+"boost": true,
+"items": true,
+"topups": false,
+"importer": true,
+"bot": true
+},
+{
+"id": "70",
+"name": "Roblox",
+"boost": true,
+"items": true,
+"topups": true,
+"importer": true,
+"bot": false
+},
+{
+"id": "206",
+"name": "Roblox Limiteds",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "207",
+"name": "Roblox Rivals",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": true,
+"bot": false
+},
+{
+"id": "1",
+"name": "Rocket League",
+"boost": true,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "490",
+"name": "Roll a Fisherman",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "451",
+"name": "Roll Anime to Fight",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "466",
+"name": "Run a Restaurant",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "9",
+"name": "RuneScape 3",
+"boost": true,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "37",
+"name": "Rust",
+"boost": true,
+"items": true,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "380",
+"name": "Sailor Piece",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "559",
+"name": "Sakura Stand",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "450",
+"name": "San Diego Border Roleplay",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "82",
+"name": "Sea of Thieves",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "447",
+"name": "Shindo Life",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "564",
+"name": "Shinobi Origins",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "362",
+"name": "Silkroad Online Türkiye",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "556",
+"name": "Silver Palace",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "482",
+"name": "Slayers 2",
+"boost": true,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "409",
+"name": "Slime RNG",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "483",
+"name": "Slop Tower Defense",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "551",
+"name": "Snipe For Animals",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "420",
+"name": "Sniper Arena",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "384",
+"name": "Sniper Duels",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "397",
+"name": "Sol's RNG",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "407",
+"name": "Sorcerer Tower Defense",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "560",
+"name": "Soulframe",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "370",
+"name": "Spin a Baddie",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "437",
+"name": "Spin a Soccer Card",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "366",
+"name": "SpongeBob Tower Defense",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "252",
+"name": "Spotify",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "536",
+"name": "STAND OUT",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "141",
+"name": "Star Citizen",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "259",
+"name": "Steal a Brainrot",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "546",
+"name": "Steal an Anime Pack",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "452",
+"name": "Steal an Egg",
+"boost": true,
+"items": true,
+"topups": false,
+"importer": true,
+"bot": false
+},
+{
+"id": "42",
+"name": "Steam",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "436",
+"name": "Storage Hunters",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "495",
+"name": "Street Life Remastered",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "405",
+"name": "Summon Heroes",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "554",
+"name": "Super Power Training Simulator",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "274",
+"name": "Super Sus",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "372",
+"name": "Survive Lava for Brainrots",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "389",
+"name": "Swing Obby for Brainrots",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "563",
+"name": "Sword x Staff",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "350",
+"name": "Tap Simulator REBORN",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "113",
+"name": "Team Fortress 2",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "198",
+"name": "Teamfight Tactics",
+"boost": true,
+"items": false,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "550",
+"name": "Telegram",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "411",
+"name": "The Division 2",
+"boost": true,
+"items": false,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "210",
+"name": "The First Descendant",
+"boost": true,
+"items": false,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "329",
+"name": "The Forge",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "390",
+"name": "The Seven Deadly Sins Origin",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "477",
+"name": "The Veil",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "171",
+"name": "Throne and Liberty",
+"boost": true,
+"items": false,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "542",
+"name": "Throw a Seed",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "553",
+"name": "Throw An Egg Into Space",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "514",
+"name": "Throw Food For Animals",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "254",
+"name": "TikTok",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "224",
+"name": "Tips Jar",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "218",
+"name": "Toilet Tower Defense",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "461",
+"name": "Tower Defense Simulator",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "235",
+"name": "Twitch Drops",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "267",
+"name": "TYPE://SOUL",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "337",
+"name": "Universal Tower Defense",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "516",
+"name": "Urban Reload",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "32",
+"name": "Valorant",
+"boost": true,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": true
+},
+{
+"id": "333",
+"name": "Volleyball Legends",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "540",
+"name": "Vox Seas",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "432",
+"name": "VV: Ultimatum",
+"boost": true,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "80",
+"name": "War Thunder",
+"boost": true,
+"items": false,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "388",
+"name": "War Tycoon",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "474",
+"name": "WARDOGS",
+"boost": true,
+"items": false,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "11",
+"name": "Warframe",
+"boost": true,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "323",
+"name": "Where Winds Meet",
+"boost": true,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "208",
+"name": "Whiteout Survival",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "419",
+"name": "Wizard Alchemy",
+"boost": false,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "343",
+"name": "WolfTeam",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "0",
+"name": "World of Warcraft",
+"boost": true,
+"items": true,
+"topups": true,
+"importer": false,
+"bot": true
+},
+{
+"id": "479",
+"name": "World of Warcraft Forever",
+"boost": true,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": true
+},
+{
+"id": "14",
+"name": "World of Warcraft Mists of Pandaria",
+"boost": true,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "92",
+"name": "WoW Classic",
+"boost": true,
+"items": true,
+"topups": false,
+"importer": false,
+"bot": false
+},
+{
+"id": "190",
+"name": "Wuthering Waves",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "103",
+"name": "Xbox",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "378",
+"name": "Yalla Ludo",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "194",
+"name": "Zenless Zone Zero",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "272",
+"name": "ZEPETO",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+},
+{
+"id": "334",
+"name": "Zula",
+"boost": false,
+"items": false,
+"topups": true,
+"importer": false,
+"bot": false
+}
+]

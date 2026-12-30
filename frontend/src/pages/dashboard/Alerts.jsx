@@ -48,14 +48,14 @@ export default function Alerts() {
         title="Telegram" removeText="Offer messages stop going to Telegram until you save a chat id again."
         state={tg.chatId ? <Badge tone={tg.serverOn ? 'ok' : 'warn'}>{tg.serverOn ? 'On' : 'Saved, Telegram is off at the server'}</Badge> : <Badge>Not set</Badge>}
         help={<>Open the bot{tg.botName ? <> <a className="underline" href={`https://t.me/${tg.botName}`} target="_blank" rel="noopener noreferrer">@{tg.botName}</a></> : ''} and press Start. It answers with your chat id. Paste it here and press Save.{tg.chatId && <> Saved chat id: <b>{tg.chatId}</b>.</>}</>}
-        input={(v, set, dis) => <input aria-label="Telegram chat id" inputMode="numeric" autoComplete="off" placeholder={tg.chatId ? 'Paste a new chat id to replace it' : 'Your chat id'} value={v} disabled={dis} onChange={(e) => set(e.target.value)} className={`${cls} w-full`} />}
+        input={(v, set, dis) => <input aria-label="Telegram chat id" inputMode="numeric" name="alert-field" autoComplete="new-password" data-lpignore="true" data-1p-ignore="true" data-form-type="other" autoCorrect="off" autoCapitalize="off" spellCheck={false} placeholder={tg.chatId ? 'Paste a new chat id to replace it' : 'Your chat id'} value={v} disabled={dis} onChange={(e) => set(e.target.value)} className={`${cls} w-full`} />}
         onSave={(v) => call('put', '/api/me/alerts/telegram', { chatId: v })()} onTest={() => api.post('/api/me/alerts/telegram/test')} onRemove={call('delete', '/api/me/alerts/telegram')}
       />
       <Channel
         title="Discord" removeText="Offer messages stop going to Discord until you save a webhook link again."
         state={dc.masked ? <Badge tone="ok">On</Badge> : <Badge>Not set</Badge>}
         help={<>In Discord: channel settings, Integrations, Webhooks, New Webhook, Copy Webhook URL. Paste it here. The link is a secret: it is saved on your account and never shown again.{dc.masked && <> Saved: <b>{dc.masked}</b></>}</>}
-        input={(v, set, dis) => <input aria-label="Discord webhook link" type="password" autoComplete="off" spellCheck={false} placeholder={dc.masked ? 'Paste a new link to replace it' : 'https://discord.com/api/webhooks/...'} value={v} disabled={dis} onChange={(e) => set(e.target.value)} className={`${cls} w-full`} />}
+        input={(v, set, dis) => <input aria-label="Discord webhook link" type="password" name="alert-field" autoComplete="new-password" data-lpignore="true" data-1p-ignore="true" data-form-type="other" autoCorrect="off" autoCapitalize="off" spellCheck={false} placeholder={dc.masked ? 'Paste a new link to replace it' : 'https://discord.com/api/webhooks/...'} value={v} disabled={dis} onChange={(e) => set(e.target.value)} className={`${cls} w-full`} />}
         onSave={(v) => call('put', '/api/me/alerts/discord', { webhookUrl: v })()} onTest={() => api.post('/api/me/alerts/discord/test')} onRemove={call('delete', '/api/me/alerts/discord')}
       />
     </>

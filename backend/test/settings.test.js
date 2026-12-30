@@ -136,3 +136,18 @@ test('importing an old extension file (preview mode, enabled flag) and a nonsens
   assert.equal((await c.post('/api/me/settings/import', { settings: { hello: 1 } })).status, 400);
   assert.equal((await c.post('/api/me/settings/import', { settings: [1] })).status, 400);
 });
+
+test('GET /api/me/games lists the games per area for this account', async () => {
+  const { c, user } = await registerUser(app, 'games1@example.com');
+  let g = (await c.get('/api/me/games')).body;
+  assert.deepEqual(g.boost.map((x) => x.id), ['17']);
+  assert.ok(g.items.every((x) => x.id === '17'));
+  assert.equal(g.importer.perDay, 100);
+  await app.store.update('users', { id: user.id }, { permissions: { ...user.permissions, games: ['*'], items: true, importerPerDay: 40 } });
+  g = (await c.get('/api/me/games')).body;
+  assert.ok(g.boost.length >= 6 && g.boost.some((x) => x.name === 'Valorant'));
+  assert.ok(g.items.length > 100 && g.topups.length > 50);
+  assert.equal(g.importer.games.length, 8);
+  assert.equal(g.importer.perDay, 40);
+  assert.equal(g.all, true);
+});

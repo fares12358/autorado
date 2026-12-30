@@ -15,6 +15,7 @@ import { botStatus, clearActivity, clearLogs, listActivity, listLogs, resetStart
 import { alertStatus, saveTelegram, saveDiscord, testTelegram, testDiscord } from '../services/alerts.js';
 import { listImages, readImage, removeImage, saveImage } from '../services/chatImages.js';
 import { describeAll, testRequest } from '../services/serviceInfo.js';
+import { gamesOfUser } from '../services/games.js';
 import { loadSettings, saveSettings, setMode, markPricesReviewed, importSettings, resetSettings, addGame, removeGame, catalog } from '../services/botSettings.js';
 
 export function meRouter(ctx) {
@@ -65,6 +66,7 @@ export function meRouter(ctx) {
     if (!S.games[g] || !S.games[g].categories[c] || !values || typeof values !== 'object') throw bad('invalid_test');
     res.json(testRequest(S, String(g), String(c), values));
   });
+  r.get('/games', (req, res) => res.json(gamesOfUser(req.user)));
   r.get('/catalog', (req, res) => res.json({ games: catalog(req.user), deliveryOptions: R.DELIVERY_OPTIONS, ranks: R.RANKS }));
   r.post('/games', async (req, res) => res.json(await addGame(store, req.user, req.body)));
   r.delete('/games/:id', async (req, res) => res.json(await removeGame(store, req.user.id, req.params.id)));

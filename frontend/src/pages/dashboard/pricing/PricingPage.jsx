@@ -1,29 +1,50 @@
-// My items / My top-ups and their Auto pricing. One page for both kinds; the server runs the pricing (the same engine as the extension).
-import { Toast } from '../../../components/ui/Toast.jsx';
-import { Select } from '../../../components/ui/Select.jsx';
+// My items / My top-ups (view="list") and their Auto pricing (view="auto"). One page for both kinds; the server runs the pricing (the same engine as the extension).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FiPause, FiPlay, FiRefreshCw, FiTrash2, FiX } from 'react-icons/fi';
 import { api, errorCode } from '../../../api/client.js';
 import { messageFor } from '../../../lib/messages.js';
-import { Alert, Badge, Button, Modal, Seg, SetRow, Switch } from '../../../components/ui/index.js';
+import { Alert, Badge, Button, Modal, Select, SetRow, Switch, Toast } from '../../../components/ui/index.js';
 import { PageTitle } from '../../../components/layout/PageTitle.jsx';
 import { Pager } from '../../../components/Pager.jsx';
+import { StatusBar, clock, useTick } from '../../../components/StatusBar.jsx';
 import { ago } from '../../../lib/hooks.js';
 
 const WORD = { items: { one: 'item', many: 'items', My: 'My items' }, topups: { one: 'top-up', many: 'top-ups', My: 'My top-ups' } };
 const money = (n) => (n == null ? '–' : `$${Number(n).toFixed(2)}`);
 const num = (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? null : Number(v));
 const when = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const secs = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const clone = (o) => JSON.parse(JSON.stringify(o));
-const TABS = [['items', 'list'], ['auto', 'Auto pricing'], ['settings', 'Settings'], ['log', 'Logs']];
+const TABS = [['items', 'Items'], ['settings', 'Settings'], ['log', 'Logs']];
+const inCls = 'min-h-9 rounded-lg border border-line bg-surface px-3';
 
 function NumberInput({ value, onChange, label, step = '0.01', w = 'w-24' }) {
   return <input aria-label={label} inputMode="decimal" step={step} className={`${w} min-h-9 rounded-lg border border-line bg-surface px-2`} value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)} />;
 }
 
-export default function PricingPage({ kind }) {
+// The line under an item: when it last changed, whether it may change now, and the API state (same words as the extension).
+function RowNote({ id, d, state }) {
+  const t = Date.now(), st = d.status, r = (d.runtime || {})[id] || {}, c = (d.config.items || {})[id];
+  if (state && /^paused$/i.test(state)) return <p className="text-sm text-mut">Paused. Auto pricing is off.</p>;
+  if (c && c.on === false) return <p className="text-sm text-mut">Switched off. Not priced. Switch it on to price it again.</p>;
+  if (r.gone) return <p className="text-sm text-warn">Gone from Eldorado. Not priced. Remove it with the x and switch on the new offer.</p>;
+  const rest = (st.priceRest || {})[id];
+  if (rest && rest > t) return <p className="text-sm text-warn">Holding until {secs(rest)}</p>;
+  const lg = (d.log || []).filter((l) => l.id === id && l.kind === 'change').sort((a, b) => b.ts - a.ts)[0];
+  const at = r.lastChangeAt || (lg && lg.ts) || 0;
+  const last = !at ? 'Never changed' : lg && lg.from != null && lg.to != null && Math.abs(lg.ts - at) < 120e3 ? `Changed ${money(lg.from)} to ${money(lg.to)}, ${ago(at)}` : `Changed ${ago(at)}`;
+  const nx = (d.priceNext || {})[id] || { at: 0, why: '' };
+  const apiUntil = Math.max(st.backoff ? st.backoff.until : 0, st.readRest ? st.readRest.until : 0);
+  const until = Math.max(nx.at > t ? nx.at : 0, apiUntil);
+  const wait = until <= t ? 'Ready to change' : until === nx.at && nx.why === 'gap' ? `Next change at ${secs(nx.at)}` : until === nx.at && nx.why === 'rest' ? `This item rests until ${secs(nx.at)}` : `Waiting ${Math.max(1, Math.ceil((until - t) / 60000))} min`;
+  const api = st.backoff ? [`API resting until ${clock(st.backoff.until)} (too many requests)`, true] : st.readRest ? [`Search resting until ${clock(st.readRest.until)}`, true] : ['API OK', false];
+  return <p className="flex flex-wrap gap-x-4 text-sm text-mut"><span>{last}</span><span>{wait}</span><span className={api[1] ? 'text-warn' : 'text-ok'}>{api[0]}</span></p>;
+}
+
+export default function PricingPage({ kind, view = 'list' }) {
   const W = WORD[kind];
   const url = `/api/me/pricing/${kind}`;
+  const isAuto = view === 'auto';
   const [d, setD] = useState(null);
   const [draft, setDraft] = useState(null);
   const [tab, setTab] = useState('items');
@@ -32,8 +53,8 @@ export default function PricingPage({ kind }) {
   const [note, setNote] = useState('');
   const [f, setF] = useState({ q: '', state: 'all', game: 'all', auto: 'all', lq: '', lk: 'all' });
   const [pg, setPg] = useState({ items: { page: 1, size: 25 }, auto: { page: 1, size: 25 }, log: { page: 1, size: 25 } });
-  const [askLive, setAskLive] = useState(false);
   const [askDel, setAskDel] = useState(null);
+  useTick();
 
   const fail = (e) => setErr(messageFor(errorCode(e)));
   const load = useCallback(async () => { try { const r = await api.get(url); setD(r.data); } catch (e) { fail(e); } }, [url]);
@@ -49,13 +70,19 @@ export default function PricingPage({ kind }) {
   const dirty = !!draft && JSON.stringify(draft) !== JSON.stringify(d?.config);
   const edit = (fn) => setDraft((x) => { const c = clone(x || d.config); fn(c); return c; });
   const editItem = (id, patch) => edit((c) => { c.items[id] = { ...(c.items[id] || { auto: true, on: true, floor: null, ceiling: null, step: 0.01 }), ...patch }; });
+  const normal = (c) => { Object.values(c.items).forEach((it) => { ['floor', 'ceiling', 'step'].forEach((k) => { it[k] = num(it[k]); }); }); ['runSeconds', 'listMinutes'].forEach((k) => { c[k] = num(c[k]); }); return c; };
   const save = async () => {
     for (const [id, it] of Object.entries(cfg.items)) if (it.auto && !(num(it.step) >= 0.01)) return setErr(`The step must be at least 0.01 (${(items.find((x) => x.id === id) || {}).title || id})`);
-    const num2 = (c) => { Object.values(c.items).forEach((it) => { ['floor', 'ceiling', 'step'].forEach((k) => { it[k] = num(it[k]); }); }); ['runSeconds', 'listMinutes'].forEach((k) => { c[k] = num(c[k]); }); return c; };
-    const r = await call('save', () => api.put(`${url}/config`, { config: num2(clone(cfg)) }));
+    const r = await call('save', () => api.put(`${url}/config`, { config: normal(clone(cfg)) }));
     if (r) { setDraft(null); setNote('Saved'); }
   };
-  const setMode = (m) => { if (m === d.config.mode) return; if (m === 'live') setAskLive(true); else call('mode', () => api.put(`${url}/mode`, { mode: 'off' })); };
+  // Switching Auto pricing on or off in My items saves at once (there is no Save bar on that page).
+  const setAuto = async (x, on) => {
+    const c = clone(d.config);
+    c.items[x.id] = { ...(c.items[x.id] || { auto: true, on: true, floor: null, ceiling: null, step: 0.01 }), auto: on, title: x.title, game: x.game };
+    const r = await call('auto', () => api.put(`${url}/config`, { config: normal(c) }));
+    if (r) setNote(on ? `Auto pricing is on for ${x.title}. Set its floor under Auto pricing.` : `Auto pricing is off for ${x.title}.`);
+  };
   const refresh = async () => { const r = await call('refresh', () => api.post(`${url}/refresh`)); if (r?.result && r.result.ok === false) setErr(r.result.message || 'Eldorado did not answer'); };
   const op = (action, ids) => call(`op-${action}`, () => api.post(`${url}/op`, { action, ids }));
 
@@ -66,53 +93,99 @@ export default function PricingPage({ kind }) {
   const setPage = (key) => (p) => setPg((x) => ({ ...x, [key]: { ...x[key], ...p } }));
 
   if (!d) return err ? <Alert tone="error">{err}</Alert> : <p className="text-mut">Loading…</p>;
-  const st = d.status;
+  const st = d.status, now = Date.now();
   const autoIds = Object.keys(cfg.items).filter((id) => cfg.items[id].auto);
   const autoRows = autoIds.map((id) => ({ id, it: cfg.items[id], o: items.find((x) => x.id === id) })).filter(({ it, o }) => (!f.q || (o?.title || it.title || '').toLowerCase().includes(f.q.toLowerCase())) && (f.auto === 'all' || (f.auto === 'on') === (it.on !== false)));
   const myRows = items.filter(match);
   const logs = d.log.filter((x) => (f.lk === 'all' || x.kind === f.lk || x.action === f.lk) && (!f.lq || JSON.stringify(x).toLowerCase().includes(f.lq.toLowerCase())));
+  const live = d.config.mode === 'live';
+  const paused = items.filter((x) => /^paused$/i.test(x.state)).length;
+  const rd = st.read;
+  const gone = autoIds.filter((id) => (rt[id] || {}).gone).length;
+  const needFloor = autoIds.filter((id) => cfg.items[id].on !== false && !(num(cfg.items[id].floor) > 0) && !(rt[id] || {}).gone).length;
+  const hour = (d.log || []).filter((l) => l.kind === 'change' && now - l.ts < 3600e3).length;
+  const lc = st.lastCycle;
+  const hold = st.backoff ? st.backoff.until : st.readRest ? st.readRest.until : 0;
 
-  const stateLine = st.locked ? <Badge tone="err">{st.locked}</Badge> : st.halt ? <Badge tone="err">Stopped</Badge> : d.config.mode === 'live' ? <Badge tone="ok">Running</Badge> : <Badge>Off</Badge>;
+  // The bot-state line (running / waiting / holding), as in the extension.
+  const bs = (() => {
+    if (st.locked) return ['hold', st.locked.charAt(0).toUpperCase() + st.locked.slice(1), ''];
+    if (st.halt) return ['hold', 'Stopped by itself', st.halt.why || ''];
+    if (st.reading || busy === 'refresh') return ['run', 'Reading', `Reading your ${W.many} from Eldorado.`];
+    if (st.readRest) return ['hold', `Holding until ${clock(st.readRest.until)}`, 'Eldorado asked the bot to slow down on reading. Price changes are not affected.'];
+    if (rd && rd.ok === false) return ['hold', 'The last read failed', rd.error || 'Try again at the next refresh.'];
+    if (isAuto) {
+      if (!live) return ['wait', 'Off', 'Auto pricing does nothing until it is switched Live.'];
+      if (st.backoff) return ['hold', `Holding until ${clock(st.backoff.until)}`, 'Eldorado asked the bot to slow down. Prices wait.'];
+      return ['wait', d.nextRun ? `Waiting for the next check at ${clock(d.nextRun)}` : 'Waiting for the next check', `Checks every ${cfg.runSeconds >= 60 && cfg.runSeconds % 60 === 0 ? `${cfg.runSeconds / 60} min` : `${cfg.runSeconds} s`}.`];
+    }
+    return ['wait', live && d.nextRun ? `Waiting for the next read at ${clock(d.nextRun)}` : 'Waiting for the next read', live ? 'The list refreshes when a check runs.' : 'Press Refresh to read your list.'];
+  })();
+  const BS_TONE = { run: 'text-ok', wait: 'text-mut', hold: 'text-warn' };
+
+  const listCells = [
+    { t: W.one === 'item' ? 'Items' : 'Top-ups', v: String(items.length), s: paused ? `${paused} paused` : 'None paused' },
+    { t: 'Last read', v: rd ? ago(rd.at) : 'Never', s: rd ? (rd.ok === false ? 'Failed' : `${rd.count} offers`) : 'Waiting' },
+    { t: 'Next read', v: live && d.nextRun ? clock(d.nextRun) : '–', s: live ? `Every ${cfg.runSeconds >= 60 && cfg.runSeconds % 60 === 0 ? `${cfg.runSeconds / 60} min` : `${cfg.runSeconds} s`}` : 'Auto pricing is off' },
+    { t: 'Reading', v: st.readRest ? 'Resting' : 'OK', s: st.readRest ? `Until ${clock(st.readRest.until)}` : 'No limit active', tone: st.readRest ? 'rest' : 'ok' },
+  ];
+  const autoCells = [
+    { t: 'Mode', v: live ? 'Live' : 'Off', s: live ? 'Changes real prices' : 'Does nothing' },
+    { t: `${W.one === 'item' ? 'Items' : 'Top-ups'} on auto`, v: String(autoIds.length), s: gone ? `${gone} gone from Eldorado` : needFloor ? `${needFloor} need a floor` : 'All set' },
+    { t: 'Last check', v: lc ? ago(lc.at || lc) : 'Never', s: lc && lc.checked != null ? `${lc.checked} checked, ${lc.changes} changed${lc.errors ? `, ${lc.errors} error${lc.errors > 1 ? 's' : ''}` : ''}` : `Runs every ${cfg.runSeconds} s` },
+    { t: 'Next check', v: live && d.nextRun ? clock(d.nextRun) : live ? '–' : 'Off', s: live && d.nextRun ? `in ${Math.max(0, Math.round((d.nextRun - now) / 60000))} min` : '' },
+    { t: 'Price changes', v: String(hour), s: 'in the last hour' },
+    { t: 'Eldorado API', v: hold ? `Resting until ${clock(hold)}` : 'OK', s: st.backoff ? 'Too many requests' : st.readRest ? 'Prices stay as they are' : 'No limit active', tone: hold ? 'rest' : 'ok' },
+  ];
 
   return (
     <div className="grid gap-4">
-      <PageTitle title={W.My}>
-        <div className="flex flex-wrap items-center gap-3">{stateLine}<Seg label="Mode" value={d.config.mode} onChange={setMode} options={[['off', 'Off'], ['live', 'Live']]} />
-          <Button onClick={refresh} disabled={busy === 'refresh'}><FiRefreshCw className={busy === 'refresh' ? 'animate-spin' : ''} /> Refresh</Button></div>
+      <Toast tone="error">{err}</Toast>
+      <Toast tone="ok">{note}</Toast>
+      <PageTitle title={isAuto ? `${W.many === 'items' ? 'Item' : 'Top-up'} auto pricing` : W.My}>
+        {!isAuto && <Button onClick={refresh} disabled={busy === 'refresh'}><FiRefreshCw className={busy === 'refresh' ? 'animate-spin' : ''} /> {d.listedAt ? 'Refresh list' : `Load my ${W.many}`}</Button>}
       </PageTitle>
-      {err && <Toast tone="error">{err}</Toast>}
-      {note && <Toast tone="ok">{note}</Toast>}
       {st.locked && <Alert tone="info">{st.locked}</Alert>}
       {st.halt && <Alert tone="error">Auto pricing stopped itself. {st.halt.why}</Alert>}
-      {st.backoff && <Alert tone="info">Eldorado asked the bot to slow down. Pricing waits until {when(st.backoff.until)}.</Alert>}
-      {st.readRest && <Alert tone="info">Reading other sellers is resting until {when(st.readRest.until)}. Prices stay as they are until then.</Alert>}
-      <p className="text-sm text-mut">List read {d.listedAt ? ago(d.listedAt) : 'never'}. {st.lastCycle ? `Last check ${ago(st.lastCycle.at || st.lastCycle)}.` : ''}</p>
 
-      <div role="tablist" className="flex flex-wrap gap-1 border-b border-line">
-        {TABS.map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`cursor-pointer border-b-2 px-4 py-2 text-sm ${tab === k ? 'border-acc font-semibold' : 'border-transparent text-mut'}`}>{t === 'list' ? W.My : t}</button>)}
+      <div>
+        <StatusBar label={`${W.My} status`} cells={isAuto ? autoCells : listCells} />
+        <p className="-mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-card px-3 py-2 text-sm" role="status">
+          <i aria-hidden="true" className={`size-2.5 rounded-full ${bs[0] === 'run' ? 'bg-ok' : bs[0] === 'hold' ? 'bg-warn' : 'bg-mut'}`} /><b className={BS_TONE[bs[0]]}>{bs[1]}</b><span className="text-mut">{bs[2]}</span>
+        </p>
       </div>
 
-      {tab === 'items' && (
+      {isAuto && (
+        <div role="tablist" className="flex flex-wrap gap-1 border-b border-line">
+          {TABS.map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`cursor-pointer border-b-2 px-4 py-2 text-sm ${tab === k ? 'border-acc font-semibold' : 'border-transparent text-mut'}`}>{t}{k === 'items' && autoIds.length ? <span className="ms-2 rounded-full bg-card2 px-2 text-xs">{autoIds.length}</span> : k === 'log' && d.log.length ? <span className="ms-2 rounded-full bg-card2 px-2 text-xs">{d.log.length}</span> : null}</button>)}
+        </div>
+      )}
+
+      {!isAuto && (
         <section className="grid gap-3">
-          <div className="flex flex-wrap gap-2">
-            <input aria-label="Search" placeholder="Search" className="min-h-9 rounded-lg border border-line bg-surface px-3" value={f.q} onChange={(e) => { setF({ ...f, q: e.target.value }); setPage('items')({ page: 1 }); }} />
-            <Select aria-label="Game" className="min-h-9 rounded-lg border border-line bg-surface px-2" value={f.game} onChange={(e) => setF({ ...f, game: e.target.value })}><option value="all">All games</option>{games.map((g) => <option key={g}>{g}</option>)}</Select>
-            <Select aria-label="Status" className="min-h-9 rounded-lg border border-line bg-surface px-2" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })}><option value="all">All statuses</option>{states.map((g) => <option key={g}>{g}</option>)}</Select>
+          <div className="flex flex-wrap items-center gap-2">
+            <input aria-label="Search" type="search" placeholder="Search by title or game" className={`${inCls} min-w-48 flex-1`} value={f.q} onChange={(e) => { setF({ ...f, q: e.target.value }); setPage('items')({ page: 1 }); }} />
+            <Select aria-label="Game" value={f.game} onChange={(e) => setF({ ...f, game: e.target.value })}><option value="all">All games</option>{games.map((g) => <option key={g}>{g}</option>)}</Select>
+            <Select aria-label="Status" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })}><option value="all">All statuses</option>{states.map((g) => <option key={g}>{g}</option>)}</Select>
+            <span className="text-sm text-mut">{myRows.length} of {items.length}{d.listedAt ? ` · updated ${ago(d.listedAt)}` : ''}</span>
           </div>
-          {!myRows.length && <p className="rounded-xl border border-line bg-card p-6 text-center text-mut">{items.length ? 'Nothing matches the filters.' : `No ${W.many} read yet. Press Refresh.`}</p>}
+          {!myRows.length && <p className="rounded-xl border border-line bg-card p-6 text-center text-mut">{items.length ? 'Nothing matches the filters.' : `No ${W.many} read yet. Press “Load my ${W.many}”.`}</p>}
           {slice('items', myRows).map((x) => {
-            const auto = cfg.items[x.id]?.auto; const paused = /^paused$/i.test(x.state);
+            const c = cfg.items[x.id]; const on = !!c?.auto; const isPaused = /^paused$/i.test(x.state);
             return (
-              <div key={x.id} className="grid items-center gap-3 rounded-xl border border-line bg-card p-3 sm:grid-cols-[1fr_auto_auto_auto]">
-                <div className="min-w-0"><b className="block truncate">{x.title}</b><small className="text-mut">{x.game} · qty {x.qty ?? '–'}</small></div>
-                <span className="font-ui font-bold">{money(x.usd ?? x.price)}</span>
-                <Badge tone={paused ? 'warn' : /active/i.test(x.state) ? 'ok' : undefined}>{x.state || '–'}</Badge>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-mut">Auto</span>
-                  <Switch label={`Auto pricing for ${x.title}`} on={!!auto} disabled={paused} onChange={(v) => { editItem(x.id, { auto: v, title: x.title, game: x.game }); setTab('auto'); }} />
-                  <button className="cursor-pointer rounded-lg border border-line p-2" aria-label={paused ? 'Resume' : 'Pause'} onClick={() => op(paused ? 'resume' : 'pause', [x.id])}>{paused ? <FiPlay /> : <FiPause />}</button>
-                  <button className="cursor-pointer rounded-lg border border-line p-2" aria-label="Delete" onClick={() => setAskDel(x)}><FiTrash2 /></button>
+              <div key={x.id} className="grid gap-1 rounded-xl border border-line bg-card p-3">
+                <div className="grid items-center gap-3 sm:grid-cols-[1fr_auto_auto_auto]">
+                  <div className="min-w-0"><b className="block truncate">{x.title}</b><small className="text-mut">{x.game} · qty {x.qty ?? '–'}</small></div>
+                  <span className="font-ui font-bold">{money(x.usd ?? x.price)}</span>
+                  <Badge tone={isPaused ? 'warn' : /active/i.test(x.state) ? 'ok' : undefined}>{x.state || '–'}</Badge>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-mut">Auto</span>
+                    <Switch label={`Auto pricing for ${x.title}`} on={on} disabled={isPaused || busy === 'auto'} onChange={(v) => setAuto(x, v)} />
+                    <button className="cursor-pointer rounded-lg border border-line p-2" aria-label={isPaused ? 'Resume' : 'Pause'} onClick={() => op(isPaused ? 'resume' : 'pause', [x.id])}>{isPaused ? <FiPlay /> : <FiPause />}</button>
+                    <button className="cursor-pointer rounded-lg border border-line p-2" aria-label="Delete" onClick={() => setAskDel(x)}><FiTrash2 /></button>
+                  </div>
                 </div>
+                {(on || isPaused) && <RowNote id={x.id} d={d} state={x.state} />}
               </div>
             );
           })}
@@ -120,31 +193,36 @@ export default function PricingPage({ kind }) {
         </section>
       )}
 
-      {tab === 'auto' && (
+      {isAuto && tab === 'items' && (
         <section className="grid gap-3">
-          <div className="flex flex-wrap gap-2">
-            <input aria-label="Search" placeholder="Search" className="min-h-9 rounded-lg border border-line bg-surface px-3" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
-            <Select aria-label="Pricing" className="min-h-9 rounded-lg border border-line bg-surface px-2" value={f.auto} onChange={(e) => setF({ ...f, auto: e.target.value })}><option value="all">All</option><option value="on">Pricing on</option><option value="off">Pricing off</option></Select>
+          <div className="flex flex-wrap items-center gap-2">
+            <input aria-label="Search" type="search" placeholder="Search by name" className={`${inCls} min-w-48 flex-1`} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
+            <Select aria-label="Pricing" value={f.auto} onChange={(e) => setF({ ...f, auto: e.target.value })}><option value="all">All</option><option value="on">Pricing on</option><option value="off">Pricing off</option></Select>
           </div>
           {!autoRows.length && <p className="rounded-xl border border-line bg-card p-6 text-center text-mut">No {W.many} on auto pricing. Switch Auto on under {W.My}.</p>}
           {slice('auto', autoRows).map(({ id, it, o }) => {
             const r = rt[id] || {};
+            const noFloor = it.on !== false && !r.gone && !(num(it.floor) > 0);
             return (
               <div key={id} className="grid gap-3 rounded-xl border border-line bg-card p-3">
                 <div className="flex flex-wrap items-center gap-3">
-                  <div className="min-w-0 flex-1"><b className="block truncate">{o?.title || it.title || id}</b>
-                    <small className="text-mut">{r.gone ? 'Gone from Eldorado. Remove it and switch on the new offer.' : r.reason || 'Waiting for the next check'}</small></div>
-                  <span className="font-ui font-bold">{money(r.current ?? o?.usd ?? o?.price)}</span>
-                  {st.priceRest[id] && <Badge tone="warn">Holding until {new Date(st.priceRest[id]).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Badge>}
-                  <Switch label="Pricing on" on={it.on !== false} onChange={(v) => editItem(id, { on: v })} />
+                  <div className="min-w-0 flex-1">
+                    <b className="block truncate">{o?.title || it.title || (r.gone && r.gone.title) || id}</b>
+                    <small className="text-mut">{o?.game || it.game || ''}{o?.state && !/active/i.test(o.state) ? ` · ${o.state}` : ''}</small>
+                    {r.gone && <Badge tone="err">Gone</Badge>} {noFloor && <Badge tone="warn">Needs floor</Badge>} {r.action === 'error' && <Badge tone="err">Failed, see Logs</Badge>}
+                  </div>
+                  <Switch label={`Pricing on for ${o?.title || id}`} on={it.on !== false && !r.gone} disabled={!!r.gone} onChange={(v) => editItem(id, { on: v })} />
                   <button className="cursor-pointer rounded-lg border border-line p-2" aria-label="Remove from auto pricing" onClick={() => editItem(id, { auto: false })}><FiX /></button>
                 </div>
-                <div className="flex flex-wrap items-center gap-3 text-sm">
-                  <label className="flex items-center gap-2">Lowest price $<NumberInput label="Lowest price" value={it.floor} onChange={(v) => editItem(id, { floor: v })} /></label>
-                  <label className="flex items-center gap-2">Highest price $<NumberInput label="Highest price" value={it.ceiling} onChange={(v) => editItem(id, { ceiling: v })} /></label>
-                  <label className="flex items-center gap-2">Step $<NumberInput label="Step" value={it.step} onChange={(v) => editItem(id, { step: v })} w="w-20" /></label>
-                  <span className="text-mut">First listed seller: {money(r.top ?? r.rival)}</span>
+                <div className="grid grid-cols-2 items-end gap-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
+                  <div><small className="block text-mut">Your price</small><b className="font-ui">{money(r.current ?? o?.usd ?? o?.price)}</b></div>
+                  <div><small className="block text-mut">First listed seller</small><b className="font-ui">{money(r.competitor?.price)}</b></div>
+                  <div><small className="block text-mut">Planned</small><b className="font-ui">{r.target != null && r.action !== 'skip' ? money(r.target) : '–'}</b></div>
+                  <label><small className="block text-mut">Floor</small><span className="flex items-center gap-1">$<NumberInput label="Floor price" value={it.floor} onChange={(v) => editItem(id, { floor: v })} w="w-20" /></span></label>
+                  <label><small className="block text-mut">Step under</small><span className="flex items-center gap-1">$<NumberInput label="Step under" value={it.step} onChange={(v) => editItem(id, { step: v })} w="w-20" /></span></label>
+                  <label><small className="block text-mut">Ceiling</small><span className="flex items-center gap-1">$<NumberInput label="Ceiling price" value={it.ceiling} onChange={(v) => editItem(id, { ceiling: v })} w="w-20" /></span></label>
                 </div>
+                <RowNote id={id} d={d} state={o?.state} />
               </div>
             );
           })}
@@ -152,7 +230,7 @@ export default function PricingPage({ kind }) {
         </section>
       )}
 
-      {tab === 'settings' && (
+      {isAuto && tab === 'settings' && (
         <section className="rounded-xl border border-line bg-card px-4">
           <SetRow title="Bot runs every" help="Seconds between checks (30 to 300)."><NumberInput label="Seconds" step="1" value={cfg.runSeconds} onChange={(v) => edit((c) => { c.runSeconds = v; })} /></SetRow>
           <SetRow title={`Keep ${W.My} up to date`} help="Reads your list in the background."><Switch label="Keep list up to date" on={cfg.listOn !== false} onChange={(v) => edit((c) => { c.listOn = v; })} /></SetRow>
@@ -162,10 +240,10 @@ export default function PricingPage({ kind }) {
         </section>
       )}
 
-      {tab === 'log' && (
+      {isAuto && tab === 'log' && (
         <section className="grid gap-3">
           <div className="flex flex-wrap gap-2">
-            <input aria-label="Search logs" placeholder="Search logs" className="min-h-9 rounded-lg border border-line bg-surface px-3" value={f.lq} onChange={(e) => setF({ ...f, lq: e.target.value })} />
+            <input aria-label="Search logs" type="search" placeholder="Search logs" className={`${inCls} min-w-48`} value={f.lq} onChange={(e) => setF({ ...f, lq: e.target.value })} />
             <Button onClick={() => call('clear', () => api.delete(`${url}/log`))}>Clear logs</Button>
           </div>
           {!logs.length && <p className="rounded-xl border border-line bg-card p-6 text-center text-mut">Nothing logged yet.</p>}
@@ -183,10 +261,6 @@ export default function PricingPage({ kind }) {
         </div>
       )}
 
-      <Modal open={askLive} title={`Switch ${W.one} pricing to Live?`} onClose={() => setAskLive(false)}>
-        <p className="mb-4 text-mut">The bot will change real prices on your Eldorado {W.many}.</p>
-        <div className="flex justify-end gap-2"><Button onClick={() => setAskLive(false)}>Cancel</Button><Button variant="primary" onClick={() => { setAskLive(false); call('mode', () => api.put(`${url}/mode`, { mode: 'live' })); }}>Go Live</Button></div>
-      </Modal>
       <Modal open={!!askDel} title={`Delete this ${W.one}?`} onClose={() => setAskDel(null)}>
         <p className="mb-4 text-mut">{askDel?.title} will be deleted on Eldorado. This cannot be undone.</p>
         <div className="flex justify-end gap-2"><Button onClick={() => setAskDel(null)}>Cancel</Button><Button variant="primary" onClick={() => { const id = askDel.id; setAskDel(null); op('delete', [id]); }}>Delete</Button></div>
