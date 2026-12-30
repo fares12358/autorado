@@ -16,10 +16,12 @@ const store = await openStore(cfg);
 const ctx = { cfg, store, mailer: createMailer(cfg), eldorado: createEldorado(cfg), ring: loadKeyRing(cfg), notifier: createNotifier(cfg) };
 // Local dev only: the in-memory store starts empty, so ADMIN_EMAIL/ADMIN_PASSWORD create an admin at boot.
 if (store.kind === 'memory' && process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) await seedAdmin(store, cfg, process.env.ADMIN_EMAIL.toLowerCase(), process.env.ADMIN_PASSWORD);
-if (cfg.workerOn) {
-  if (cfg.eldoradoMode !== 'real') console.warn('[worker] WORKER=on needs ELDORADO_MODE=real. The boost engine did NOT start.');
-  else ctx.worker = startWorker(ctx, { createClient: (o) => createEldoradoClient({ base: cfg.eldoradoBase, ...o }), talk: await loadTalk() });
-  if (ctx.worker) console.log('[worker] boost engine started');
+// Always say clearly whether the boost engine runs, and if not, why.
+if (!cfg.workerOn) console.log(`[worker] boost engine is OFF: WORKER is not on (WORKER=${process.env.WORKER ?? '(not set)'}). Set WORKER=on in backend/.env to start it.`);
+else if (cfg.eldoradoMode !== 'real') console.warn(`[worker] boost engine is OFF: WORKER=on needs ELDORADO_MODE=real (now ELDORADO_MODE=${cfg.eldoradoMode}).`);
+else {
+  ctx.worker = startWorker(ctx, { createClient: (o) => createEldoradoClient({ base: cfg.eldoradoBase, ...o }), talk: await loadTalk() });
+  console.log('[worker] boost engine started');
 }
 const server = createApp(ctx).listen(cfg.port, () => console.log(`[api] listening on ${cfg.port} (${store.kind} store, eldorado ${cfg.eldoradoMode})`));
 
