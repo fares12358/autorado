@@ -1,4 +1,6 @@
 // Item importer: copy another seller's public items into your store. The server does the reading, checking and the one-by-one publishing (20 s apart).
+import { Toast } from '../../../components/ui/Toast.jsx';
+import { Select } from '../../../components/ui/Select.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { api, errorCode } from '../../../api/client.js';
 import { messageFor } from '../../../lib/messages.js';
@@ -79,8 +81,8 @@ export default function Importer() {
   return (
     <div className="grid gap-4">
       <PageTitle title="Item importer">{state && <Badge tone={state.used >= state.perDay ? 'warn' : 'ok'}>Today {state.used} of {state.perDay}</Badge>}</PageTitle>
-      {err && <Alert tone="error">{err}</Alert>}
-      {note && <Alert tone="ok">{note}</Alert>}
+      {err && <Toast tone="error">{err}</Toast>}
+      {note && <Toast tone="ok">{note}</Toast>}
 
       <section className="grid gap-3 rounded-xl border border-line bg-card p-4">
         <b>1. Read a seller's shop</b>
@@ -98,7 +100,7 @@ export default function Importer() {
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <Seg label="Price rule" value={rule.mode} onChange={(m) => setRule({ ...rule, mode: m })} options={MODES} />
               <input aria-label="Price value" inputMode="decimal" className="min-h-9 w-24 rounded-lg border border-line bg-surface px-2" value={rule.value} onChange={(e) => setRule({ ...rule, value: e.target.value })} />
-              <select aria-label="Round" className="min-h-9 rounded-lg border border-line bg-surface px-2" value={rule.round} onChange={(e) => setRule({ ...rule, round: e.target.value })}><option value="">No rounding</option><option value=".99">End in .99</option><option value="1">Whole dollar</option></select>
+              <Select aria-label="Round" className="min-h-9 rounded-lg border border-line bg-surface px-2" value={rule.round} onChange={(e) => setRule({ ...rule, round: e.target.value })}><option value="">No rounding</option><option value=".99">End in .99</option><option value="1">Whole dollar</option></Select>
               <Button onClick={() => apply({ price: rule }, 'Price')} disabled={rule.value === ''}>Apply price</Button>
               <input aria-label="Quantity" placeholder="Quantity" inputMode="numeric" className="min-h-9 w-24 rounded-lg border border-line bg-surface px-2" value={qty} onChange={(e) => setQty(e.target.value)} />
               <Button onClick={() => apply({ qty }, 'Quantity')} disabled={!qty}>Apply quantity</Button>

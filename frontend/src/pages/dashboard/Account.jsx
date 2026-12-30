@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Toast } from '../../components/ui/Toast.jsx';
+import { Select } from '../../components/ui/Select.jsx';
 import { api } from '../../api/client.js';
 import { Alert, Badge, Button, Card, Field, PasswordInput } from '../../components/ui/index.js';
 import { PageTitle } from '../../components/layout/PageTitle.jsx';
@@ -25,8 +27,8 @@ function ChangePassword() {
         <PasswordInput label="Current password" required value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" />
         <PasswordInput label="New password" required value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" hint="At least 8 characters." />
         <PasswordInput label="New password again" required value={again} onChange={(e) => setAgain(e.target.value)} autoComplete="new-password" />
-        <Alert tone="error">{act.error}</Alert>
-        {done && <Alert tone="ok">Password changed. Your other devices were signed out.</Alert>}
+        <Toast tone="error">{act.error}</Toast>
+        {done && <Toast tone="ok">Password changed. Your other devices were signed out.</Toast>}
         <Button variant="primary" loading={act.loading}>Change password</Button>
       </form>
     </Card>
@@ -74,9 +76,9 @@ export default function Account() {
           <div className="grid gap-4">
             <Field label="Email"><div>{account.email}</div></Field>
             <Field label="Language">
-              <select className="min-h-10 rounded-lg border border-line bg-surface px-3" value={account.language} onChange={(e) => setLang.run(e.target.value)}>
+              <Select className="min-h-10 rounded-lg border border-line bg-surface px-3" value={account.language} onChange={(e) => setLang.run(e.target.value)}>
                 <option value="en">English</option><option value="ar">العربية</option>
-              </select>
+              </Select>
             </Field>
           </div>
         </Card>

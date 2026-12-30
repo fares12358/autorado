@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Select } from '../../../components/ui/Select.jsx';
 import { api, errorCode } from '../../../api/client.js';
 import { messageFor } from '../../../lib/messages.js';
 import { useBot } from '../../../settings/SettingsContext.jsx';
@@ -35,7 +36,7 @@ export function TestPanel({ d }) {
           <label key={l} className="grid gap-1 text-sm text-mut">{nice(l)}
             {o === 'num'
               ? <input inputMode="numeric" className={`${cls} text-tx`} value={vals[l]} onChange={(e) => setVals({ ...vals, [l]: e.target.value })} />
-              : <select className={`${cls} text-tx`} value={vals[l]} onChange={(e) => setVals({ ...vals, [l]: e.target.value })}>{o.map((v) => <option key={v}>{v}</option>)}</select>}
+              : <Select className={`${cls} text-tx`} value={vals[l]} onChange={(e) => setVals({ ...vals, [l]: e.target.value })}>{o.map((v) => <option key={v}>{v}</option>)}</Select>}
           </label>
         ))}
       </div>

@@ -7,3 +7,5 @@ export { Logo } from './Logo.jsx';
 export { Modal } from './Modal.jsx';
 export { Spinner } from './Spinner.jsx';
 export { Switch, Seg, SetRow } from './Switch.jsx';
+export { Select } from './Select.jsx';
+export { Toast } from './Toast.jsx';

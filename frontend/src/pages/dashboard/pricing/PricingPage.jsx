@@ -1,4 +1,6 @@
 // My items / My top-ups and their Auto pricing. One page for both kinds; the server runs the pricing (the same engine as the extension).
+import { Toast } from '../../../components/ui/Toast.jsx';
+import { Select } from '../../../components/ui/Select.jsx';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FiPause, FiPlay, FiRefreshCw, FiTrash2, FiX } from 'react-icons/fi';
 import { api, errorCode } from '../../../api/client.js';
@@ -78,8 +80,8 @@ export default function PricingPage({ kind }) {
         <div className="flex flex-wrap items-center gap-3">{stateLine}<Seg label="Mode" value={d.config.mode} onChange={setMode} options={[['off', 'Off'], ['live', 'Live']]} />
           <Button onClick={refresh} disabled={busy === 'refresh'}><FiRefreshCw className={busy === 'refresh' ? 'animate-spin' : ''} /> Refresh</Button></div>
       </PageTitle>
-      {err && <Alert tone="error">{err}</Alert>}
-      {note && <Alert tone="ok">{note}</Alert>}
+      {err && <Toast tone="error">{err}</Toast>}
+      {note && <Toast tone="ok">{note}</Toast>}
       {st.locked && <Alert tone="info">{st.locked}</Alert>}
       {st.halt && <Alert tone="error">Auto pricing stopped itself. {st.halt.why}</Alert>}
       {st.backoff && <Alert tone="info">Eldorado asked the bot to slow down. Pricing waits until {when(st.backoff.until)}.</Alert>}
@@ -94,8 +96,8 @@ export default function PricingPage({ kind }) {
         <section className="grid gap-3">
           <div className="flex flex-wrap gap-2">
             <input aria-label="Search" placeholder="Search" className="min-h-9 rounded-lg border border-line bg-surface px-3" value={f.q} onChange={(e) => { setF({ ...f, q: e.target.value }); setPage('items')({ page: 1 }); }} />
-            <select aria-label="Game" className="min-h-9 rounded-lg border border-line bg-surface px-2" value={f.game} onChange={(e) => setF({ ...f, game: e.target.value })}><option value="all">All games</option>{games.map((g) => <option key={g}>{g}</option>)}</select>
-            <select aria-label="Status" className="min-h-9 rounded-lg border border-line bg-surface px-2" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })}><option value="all">All statuses</option>{states.map((g) => <option key={g}>{g}</option>)}</select>
+            <Select aria-label="Game" className="min-h-9 rounded-lg border border-line bg-surface px-2" value={f.game} onChange={(e) => setF({ ...f, game: e.target.value })}><option value="all">All games</option>{games.map((g) => <option key={g}>{g}</option>)}</Select>
+            <Select aria-label="Status" className="min-h-9 rounded-lg border border-line bg-surface px-2" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })}><option value="all">All statuses</option>{states.map((g) => <option key={g}>{g}</option>)}</Select>
           </div>
           {!myRows.length && <p className="rounded-xl border border-line bg-card p-6 text-center text-mut">{items.length ? 'Nothing matches the filters.' : `No ${W.many} read yet. Press Refresh.`}</p>}
           {slice('items', myRows).map((x) => {
@@ -122,7 +124,7 @@ export default function PricingPage({ kind }) {
         <section className="grid gap-3">
           <div className="flex flex-wrap gap-2">
             <input aria-label="Search" placeholder="Search" className="min-h-9 rounded-lg border border-line bg-surface px-3" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
-            <select aria-label="Pricing" className="min-h-9 rounded-lg border border-line bg-surface px-2" value={f.auto} onChange={(e) => setF({ ...f, auto: e.target.value })}><option value="all">All</option><option value="on">Pricing on</option><option value="off">Pricing off</option></select>
+            <Select aria-label="Pricing" className="min-h-9 rounded-lg border border-line bg-surface px-2" value={f.auto} onChange={(e) => setF({ ...f, auto: e.target.value })}><option value="all">All</option><option value="on">Pricing on</option><option value="off">Pricing off</option></Select>
           </div>
           {!autoRows.length && <p className="rounded-xl border border-line bg-card p-6 text-center text-mut">No {W.many} on auto pricing. Switch Auto on under {W.My}.</p>}
           {slice('auto', autoRows).map(({ id, it, o }) => {

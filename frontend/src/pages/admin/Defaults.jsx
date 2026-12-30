@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Toast } from '../../components/ui/Toast.jsx';
 import { api } from '../../api/client.js';
 import { Alert, Button, Card, Input } from '../../components/ui/index.js';
 import { PageTitle } from '../../components/layout/PageTitle.jsx';
@@ -24,8 +25,8 @@ export default function Defaults() {
         <div className="grid gap-4">
           <Input label="Free trial (days)" type="number" min="0" max="365" value={form.trialDays} onChange={(e) => { setSaved(false); setForm({ ...form, trialDays: e.target.value }); }} />
           <PermissionsEditor value={form.permissions} onChange={(permissions) => { setSaved(false); setForm({ ...form, permissions }); }} />
-          <Alert tone="error">{save.error}</Alert>
-          {saved && <Alert tone="ok">Saved.</Alert>}
+          <Toast tone="error">{save.error}</Toast>
+          {saved && <Toast tone="ok">Saved.</Toast>}
           {can(account, 'settings.write') && <Button variant="primary" loading={save.loading} onClick={() => save.run()}>Save</Button>}
         </div>
       </Card>
