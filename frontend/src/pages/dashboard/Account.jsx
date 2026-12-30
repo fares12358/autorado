@@ -5,7 +5,7 @@ import { api } from '../../api/client.js';
 import { Alert, Badge, Button, Card, Field, PasswordInput } from '../../components/ui/index.js';
 import { PageTitle } from '../../components/layout/PageTitle.jsx';
 import { userAuth } from '../../auth/makeAuth.jsx';
-import { fmtDate, useAction } from '../../lib/hooks.js';
+import { fmtDate, useAction, useFetch } from '../../lib/hooks.js';
 
 const SECTIONS = [['boost', 'Boosting'], ['items', 'Items'], ['topups', 'Top-ups'], ['importer', 'Importer']];
 const STATE = { trial: ['Free trial', 'warn'], subscribed: ['Active', 'ok'], expired: ['Ended', 'err'] };
@@ -35,6 +35,31 @@ function ChangePassword() {
   );
 }
 
+// One area (Boosting, Items, Top-ups, Importer): allowed or not, and the games the account may use there.
+function AreaGames({ name, area, allowed, data }) {
+  const [all, setAll] = useState(false);
+  const imp = area === 'importer';
+  const list = !data ? [] : imp ? data.importer.games : data[area];
+  const shown = all ? list : list.slice(0, 8);
+  return (
+    <section>
+      <div className="flex items-center justify-between"><b>{name}</b><Badge tone={allowed ? 'ok' : 'idle'}>{allowed ? 'Allowed' : 'Not allowed'}</Badge></div>
+      {allowed && data && (
+        <div className="mt-2 text-sm">
+          {imp && <p className="mb-1 text-mut">Limit: <b className="text-tx">{data.importer.perDay} items a day</b></p>}
+          {!list.length ? <p className="text-mut">No game is allowed here yet.</p> : (
+            <>
+              <p className="mb-1 text-mut">{data.all && !imp ? `All ${list.length} games` : `${list.length} game${list.length === 1 ? '' : 's'}`}</p>
+              <ul className="flex flex-wrap gap-1.5">{shown.map((g) => <li key={g.id} className="rounded-full border border-line bg-card2 px-2.5 py-0.5 text-xs">{g.name}</li>)}</ul>
+              {list.length > 8 && <button type="button" onClick={() => setAll(!all)} className="mt-2 cursor-pointer text-xs underline">{all ? 'Show fewer' : `Show all ${list.length}`}</button>}
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function Account() {
   const { account, reload } = userAuth.useAuth();
   const setLang = useAction(async (language) => { await api.patch('/api/me', { language }); await reload(); });
@@ -42,7 +67,7 @@ export default function Account() {
   const [label, tone] = STATE[access.state] || STATE.expired;
   const end = access.state === 'subscribed' ? access.subscriptionEndsAt : access.trialEndsAt;
   const left = daysLeft(end);
-  const games = perm?.games || [];
+  const { data: gm } = useFetch('/api/me/games');
   return (
     <>
       <PageTitle title="Account" />
@@ -67,15 +92,10 @@ export default function Account() {
           </div>
         </Card>
         <Card title="What you can use">
-          <ul className="grid gap-2 text-sm">
-            {SECTIONS.map(([k, name]) => (
-              <li key={k} className="flex items-center justify-between"><span>{name}</span>
-                <Badge tone={perm?.[k] ? 'ok' : 'idle'}>{perm?.[k] ? 'Allowed' : 'Not allowed'}</Badge></li>
-            ))}
-            <li className="flex items-start justify-between gap-3"><span>Games</span>
-              <span className="text-right text-mut">{games.includes('*') ? 'All games' : games.length ? `${games.length} allowed` : 'None'}</span></li>
-          </ul>
-          <p className="mt-3 text-xs text-mut">Only the admin can change this.</p>
+          <p className="mb-3 text-xs text-mut">Set by the admin. Ask the admin to change it.</p>
+          <div className="grid gap-4">
+            {SECTIONS.map(([k, name]) => <AreaGames key={k} name={name} area={k} allowed={!!perm?.[k]} data={gm} />)}
+          </div>
         </Card>
         <ChangePassword />
       </div>
