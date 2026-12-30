@@ -45,3 +45,14 @@ html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--tx); font: 400 15px/1.5 var(--font-body); -webkit-font-smoothing: antialiased; }
 h1, h2, h3 { font-family: var(--font-ui); font-weight: 800; margin: 0; }
 :focus-visible { outline: 2px solid var(--acc-t); outline-offset: 2px; }
+
+/* Landing page: the logo as a square turning on its X and Z axes, faint, behind the text. */
+.lp-stage { perspective: 1400px; }
+.lp-turn { transform-style: preserve-3d; animation: lp-turn 36s linear infinite; }
+.lp-layer { position: absolute; inset: 0; backface-visibility: visible; }
+@keyframes lp-turn {
+  0%   { transform: rotateX(52deg) rotateZ(0deg); }
+  50%  { transform: rotateX(74deg) rotateZ(180deg); }
+  100% { transform: rotateX(52deg) rotateZ(360deg); }
+}
+@media (prefers-reduced-motion: reduce) { .lp-turn { animation: none; transform: rotateX(60deg) rotateZ(30deg); } }

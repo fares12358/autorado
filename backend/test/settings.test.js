@@ -151,3 +151,10 @@ test('GET /api/me/games lists the games per area for this account', async () => 
   assert.equal(g.importer.perDay, 40);
   assert.equal(g.all, true);
 });
+
+test('GET /api/public/games needs no login and lists supported games', async () => {
+  const r = await app.client().get('/api/public/games');
+  assert.equal(r.status, 200);
+  assert.ok(r.body.boost.includes('Valorant') && r.body.boost.includes('League of Legends'));
+  assert.ok(r.body.items.count > 100 && r.body.topups.names.includes('Genshin Impact'));
+});

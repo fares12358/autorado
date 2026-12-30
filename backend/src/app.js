@@ -1,3 +1,4 @@
+import { publicRouter } from './api/public.js';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -30,6 +31,7 @@ export function createApp(ctx) {
   });
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
+  app.use('/api/public', publicRouter());
   app.use('/api/auth', authRouter(ctx, 'user'));
   app.use('/api/me', meRouter(ctx));
   app.use('/api/admin/auth', authRouter(ctx, 'admin'));
