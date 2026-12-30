@@ -24,6 +24,12 @@ export function PermissionsEditor({ value, onChange }) {
           <Toggle key={k} label={name} checked={!!value[k]} onChange={(v) => onChange({ ...value, [k]: v })} />
         ))}
       </div>
+      {value.importer && (
+        <label className="flex items-center gap-2 text-sm">Importer: most items per day
+          <input type="number" min="1" max="1000" className="min-h-9 w-24 rounded-lg border border-line bg-surface px-2" value={value.importerPerDay ?? 100}
+            onChange={(e) => onChange({ ...value, importerPerDay: e.target.value === '' ? undefined : Number(e.target.value) })} />
+        </label>
+      )}
       <Toggle label="All games" checked={all} onChange={(v) => onChange({ ...value, games: v ? ['*'] : [] })} />
       {!all && (
         <div className="grid gap-2">

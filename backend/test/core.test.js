@@ -24,6 +24,7 @@ test("the extension's own tests pass on the server copy, unchanged", () => {
   assert.match(node(['test/rules.test.js']), /all rules tests passed/);
   assert.match(node(['test/forms.test.js']), /forms tests passed/);
   assert.match(node(['test/topups.test.js']), /top-up tests passed/); // the items/top-ups bot code, same file the extension ships
+  assert.match(node(['test/importer.test.js']), /importer tests passed/); // the importer code, same file the extension ships
 });
 
 for (const tz of ['UTC', 'Asia/Riyadh', 'Pacific/Kiritimati']) {

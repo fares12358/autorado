@@ -143,3 +143,12 @@ Each account has one `itemData` document that plays the role of the extension's 
 Routes: `/api/me/pricing/:kind` (`items` or `topups`): GET, PUT `/config`, PUT `/mode`, POST `/refresh`, POST `/op`, DELETE `/log`.
 It needs the admin permission `items` or `topups` and valid access. It runs only with `WORKER=on` and `ELDORADO_MODE=real`, and the admin kill switch also stops it.
 Tests use a fake Eldorado; nothing real is called.
+
+## Item importer
+
+Copies another seller's public items into your store. The reading, checks, queue, 20 s spacing and daily cap are the extension's own code
+(`backend/core/src/importer-engine.js` and `importer-bg.js`, unchanged, same golden test). Calls go to Eldorado with the account's seller token only.
+Page: **Item importer** (menu shows it when the admin turns on the Importer permission; admin can set "most items per day", 1 to 1000, default 100).
+Routes: `/api/me/importer` (state), `/queue`, `/read`, `/prepare`, `/libraries`, `/own`, `/publish`, `/control`.
+The first real upload must be one item with quantity 1 that the person confirms. Pictures are the copied ones already on Eldorado; uploading your own picture is not available on the server (picture URL-only, as agreed).
+Not yet proven on real Eldorado: publishing with the seller token alone (to be tested after deploy). Tests use a fake Eldorado.

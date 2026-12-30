@@ -1,0 +1,137 @@
+// Item importer for one account at a time: copy another seller's public items and publish them to this account.
+// The reading, checking, queue and 20 s spacing are the extension's own code (core/src/importer-engine.js and importer-bg.js, unchanged).
+// This file gives that code a storage (collection importData), the admin's permissions, and one way to reach Eldorado:
+// plain calls with the account's seller token. Pictures: only ones already on Eldorado (a copy of the source offer's picture), no upload.
+import { createRequire } from 'node:module';
+import { decryptJson } from '../lib/secrets.js';
+import { bad, HttpError } from '../lib/http.js';
+import { accessState } from '../services/defaults.js';
+import { gameAllowed, sectionAllowed } from '../services/permissions.js';
+import { notifyText } from '../services/alerts.js';
+
+const require = createRequire(import.meta.url);
+const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+// Only these Eldorado paths may be called from here (same list as the extension's page helper).
+const ALLOWED = /^\/api\/(authentication\/seller\/token$|v1\/item-management\/(me\/)?offers|users\/[^/?#]+\/publicByUsername$|library(\?locale=en-US|\/\d+\/CustomItem(\/attributes)?\?locale=en-US)$)/;
+
+let loaded = null;
+function loadCode() {
+  if (loaded) return loaded;
+  const I = require('../../core/src/importer-engine.js');
+  const had = Object.prototype.hasOwnProperty.call(globalThis, 'self'), prev = globalThis.self;
+  globalThis.self = globalThis; globalThis.EldoImport = I;
+  try { require('../../core/src/importer-bg.js'); loaded = { I, B: globalThis.EldoImportBg }; }
+  finally { delete globalThis.EldoImport; delete globalThis.EldoImportBg; if (had) globalThis.self = prev; else delete globalThis.self; }
+  return loaded;
+}
+
+export function createImporterService(ctx, { fetchImpl, fetchGiven = !!fetchImpl, now = () => Date.now(), sleep, gapMs, readGapMs } = {}) {
+  const { store, ring, cfg } = ctx;
+  const { I, B } = loadCode();
+  const doFetch = fetchImpl || ((...a) => fetch(...a));
+  const runtimes = new Map();
+
+  async function rt(userId) {
+    let r = runtimes.get(userId);
+    if (r) return r;
+    const row = await store.findOne('importData', { userId });
+    r = { data: clone(row?.data) || {}, saving: Promise.resolve(), hasRow: !!row, bot: null, token: null, tokenExp: 0 };
+    runtimes.set(userId, r);
+    return r;
+  }
+  const persist = (userId, r) => {
+    r.saving = r.saving.then(async () => {
+      if (r.hasRow) await store.update('importData', { userId }, { data: r.data });
+      else { await store.insert('importData', { userId, data: r.data }); r.hasRow = true; }
+    }).catch((e) => console.error('[importer] save failed:', e?.message));
+    return r.saving;
+  };
+  async function lockReason(user) {
+    if (!user || user.status !== 'active') return 'the account is not active';
+    if (accessState(user) === 'expired') return 'the access (trial or subscription) ended';
+    const c = await store.findOne('credentials', { userId: user.id });
+    if (!c || c.status !== 'ok') return 'there are no working Eldorado keys';
+    return null;
+  }
+  async function token(userId, r) {
+    if (r.token && now() < r.tokenExp - 60e3) return r.token;
+    const c = await store.findOne('credentials', { userId });
+    if (!c || c.status !== 'ok') throw new Error('Save your Eldorado keys first.');
+    const k = decryptJson(ring, c.enc);
+    const res = await doFetch(`${cfg.eldoradoBase}/api/authentication/seller/token`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ clientId: k.clientId, clientSecret: k.clientSecret }) });
+    const j = JSON.parse((await res.text()) || '{}');
+    if (!j.accessToken) throw Object.assign(new Error(`Eldorado refused the keys (${res.status}).`), { code: 'AUTH' });
+    r.token = j.accessToken; r.tokenExp = now() + (Number(j.expiresIn) || 900) * 1000;
+    return r.token;
+  }
+
+  async function bot(userId) {
+    if (!fetchGiven && cfg.eldoradoMode !== 'real') throw new HttpError(503, 'eldorado_off', 'Eldorado calls are switched off on this server');
+    const r = await rt(userId);
+    if (r.bot) return r.bot;
+    const user = () => store.findOne('users', { id: userId });
+    const storage = {
+      get: async (keys) => { const out = {}; for (const k of Array.isArray(keys) ? keys : [keys]) if (k in r.data) out[k] = clone(r.data[k]); return out; },
+      set: async (obj) => { for (const [k, v] of Object.entries(obj)) r.data[k] = clone(v); await persist(userId, r); },
+    };
+    // The extension's "page" call: { type:'itemsFetch', method, path, headers, body } -> { status, text }
+    const send = async (m) => {
+      if (m.type === 'importImage') return { status: 0, text: '', error: 'Uploading your own picture is not available on the server yet. Use the pictures that come with the copied items.' };
+      const method = String(m.method || 'GET').toUpperCase(), path = String(m.path || '');
+      if (m.type !== 'itemsFetch' || !['GET', 'POST'].includes(method) || !ALLOWED.test(path) || path.includes('..')) return { status: 0, text: '', error: 'This call is not allowed.' };
+      try {
+        const headers = { ...(m.headers || {}), Authorization: `Bearer ${await token(userId, r)}` };
+        const res = await doFetch(cfg.eldoradoBase + path, { method, headers, body: m.body });
+        const text = await res.text().catch(() => '');
+        if (res.status === 401) r.token = null;
+        return { status: res.status, text };
+      } catch (e) { return { status: 0, text: '', error: String(e?.message || e) }; }
+    };
+    r.bot = B.make({
+      storage, send, now, sleep, gapMs, readGapMs,
+      getSettings: async () => { const why = await lockReason(await user()); return why ? { lockedReason: why, lockedMessage: why } : {}; },
+      permission: async () => {
+        const u = await user();
+        return { enabled: !!u && sectionAllowed(u, 'importer'), perDay: Math.min(1000, Math.max(1, Number(u?.permissions?.importerPerDay) || 100)), games: (id) => !!u && gameAllowed(u, id) };
+      },
+      notify: (title, text) => { notifyText(ctx, userId, `${title}: ${text}`).catch(() => {}); },
+    });
+    r.bot.loop().catch(() => {});
+    return r.bot;
+  }
+
+  const call = async (userId, type, extra = {}) => (await bot(userId)).handle({ type: `import:${type}`, ...extra });
+  async function wakeAll() { // the scheduler: continue queues that rested (the extension used an alarm every minute)
+    for (const row of await store.find('importData', {}, { limit: 100000 })) {
+      const q = row.data?.importQueue;
+      if (q && !q.paused && (q.rows || []).some((x) => x.status === 'queued')) { try { await (await bot(row.userId)).onAlarm(); } catch { /* one account must not stop the others */ } }
+    }
+  }
+  return {
+    I, call, wakeAll,
+    bad,
+    state: (u) => call(u, 'state'),
+    read: (u, url) => call(u, 'read', { url: String(url || '') }),
+    libraries: (u, gameIds) => call(u, 'libraries', { gameIds: Array.isArray(gameIds) ? gameIds.slice(0, 20) : [] }),
+    own: (u) => call(u, 'own'),
+    publish: (u, rows, confirmedFirst) => call(u, 'publish', { rows: Array.isArray(rows) ? rows.slice(0, 3000) : [], confirmedFirst: !!confirmedFirst }),
+    control: (u, action, id) => call(u, 'control', { action, id }),
+    // Check the rows the page holds (after the user edited them): bulk edits, errors, warnings and duplicates, all with the extension's own functions.
+    async prepare(u, input) {
+      const rows = (Array.isArray(input.rows) ? input.rows : []).slice(0, 3000), e = input.edit || {};
+      const pick = rows.filter((r) => (Array.isArray(e.ids) ? e.ids.includes(r.id) : true));
+      if (e.price) I.editPrice(pick, { mode: String(e.price.mode), value: e.price.value, round: e.price.round });
+      if (e.qty) I.editQty(pick, e.qty);
+      if (e.delivery) I.editDelivery(pick, String(e.delivery));
+      const lib = await call(u, 'libraries', { gameIds: [...new Set(rows.map((r) => String(r.gameId)))].slice(0, 20) });
+      if (!lib.ok) return lib;
+      let index = {}, ownCount = null;
+      if (input.checkStore !== false) { const own = await call(u, 'own'); if (!own.ok) return own; index = own.index; ownCount = own.count; }
+      rows.forEach((r) => { const f = lib.forms[r.gameId]; r.errors = I.validate(r, f); r.warns = I.warnings(r, f); r.blocked = r.errors.length > 0; });
+      const dups = I.markDuplicates(rows, index, { same: true });
+      return { ok: true, rows, dups, ownCount, forms: Object.fromEntries(Object.entries(lib.forms).map(([k, f]) => [k, f && { name: f.name }])) };
+    },
+    queue: async (u) => (await rt(u)).data.importQueue || { rows: [] },
+    log: async (u) => ((await rt(u)).data.importLog || []).slice(0, 100),
+  };
+}
