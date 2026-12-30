@@ -23,6 +23,7 @@ export function loadConfig(env = process.env) {
     refreshDays: int(env.REFRESH_DAYS, 30),
     defaultTrialDays: int(env.DEFAULT_TRIAL_DAYS, 7),
     eldoradoMode: env.ELDORADO_MODE || 'off', // off | fake (dev only) | real
+    workerOn: bool(env.WORKER, false), // the boost engine runs only when this is on AND eldoradoMode is real
     eldoradoBase: env.ELDORADO_BASE || 'https://www.eldorado.gg',
     // One Telegram bot for the whole service. Users only enter their own chat id.
     telegramToken: (env.TELEGRAM_BOT_TOKEN || '').trim(),

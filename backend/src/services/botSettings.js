@@ -3,6 +3,7 @@
 import R from '../../core/src/rules.js';
 import F from '../../core/src/forms.js';
 import { bad } from '../lib/http.js';
+import { markNeedBaseline } from './activity.js';
 import { assertCanGoLive, assertGameAllowed, gameAllowed } from './permissions.js';
 
 const MODES = ['off', 'live'];
@@ -38,8 +39,17 @@ export async function setMode(store, user, mode) {
   if (!MODES.includes(mode)) throw bad('invalid_mode');
   if (mode === 'live') assertCanGoLive(user);
   const { settings } = await loadSettings(store, userId);
+  if (mode === 'live' && settings.mode !== 'live') await markNeedBaseline(store, userId); // requests that arrived while Off are not "new"
   settings.mode = mode;
   return write(store, userId, settings);
+}
+
+// The worker stops a user's bot by itself (an error, expired access, bad keys). Same effect as the Off switch.
+export async function haltLive(store, userId) {
+  const { settings } = await loadSettings(store, userId);
+  if (settings.mode === 'off') return;
+  settings.mode = 'off';
+  await write(store, userId, settings);
 }
 
 export async function markPricesReviewed(store, userId) {

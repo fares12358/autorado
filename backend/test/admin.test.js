@@ -95,3 +95,12 @@ test('admin overview numbers', async () => {
   assert.equal(typeof s.live, 'number');
   assert.equal(typeof s.limits24h, 'number');
 });
+
+test('the boost engine kill switch', async () => {
+  const { c } = await seedAdmin(app, { email: 'a11@example.com' });
+  assert.equal((await c.get('/api/admin/worker')).body.enabled, true);
+  assert.equal((await c.get('/api/admin/worker')).body.started, false); // not started in tests
+  assert.equal((await c.put('/api/admin/worker', { enabled: false })).body.enabled, false);
+  assert.equal((await c.put('/api/admin/worker', { enabled: 'no' })).status, 400);
+  assert.equal((await c.put('/api/admin/worker', { enabled: true })).body.enabled, true);
+});

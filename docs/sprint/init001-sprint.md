@@ -68,6 +68,8 @@ Tests: Dry then Live on fares's own account with the test-buyer filter; kill the
 
 Go / no-go: 0 duplicates and 0 wrong prices. Needs from fares: his account, test buyer, his word before Live.
 
+Status: built and tested with a fake Eldorado and a fake TalkJS (see `docs/run-and-deploy.md`, "The boost engine"). Off unless `WORKER=on` and `ELDORADO_MODE=real`. Not yet run against the real Eldorado: that is phase 6.
+
 ## Phase 5. Website port (the longest)
 
 Status: in progress, done before phase 4 on fares's choice. The full list of pages and controls, with what is done, is in `docs/phase5-ui-inventory.md`.

@@ -5,7 +5,7 @@ import { PageTitle } from '../../components/layout/PageTitle.jsx';
 import { userAuth } from '../../auth/makeAuth.jsx';
 import { useBot } from '../../settings/SettingsContext.jsx';
 import { priceState, plural } from '../../settings/paths.js';
-import { daysLeft, fmtDay } from '../../lib/hooks.js';
+import { ago, daysLeft, fmtDay, usePolling } from '../../lib/hooks.js';
 
 function Todo({ done, title, text, to, go }) {
   return (
@@ -25,6 +25,7 @@ export default function Home() {
   const games = Object.entries(S.games).filter(([, g]) => g.enabled);
   const on = games.filter(([, g]) => g.active !== false);
   const need = services.filter((d) => { const s = priceState(d, S); return s.enabled && s.empty && S.games[d.g].active !== false; });
+  const { data: st } = usePolling('/api/me/bot-status', 10000);
   const fig = (n, t) => <div><b className="block font-ui text-2xl font-extrabold">{n}</b><span className="text-sm text-mut">{t}</span></div>;
   return (
     <>
@@ -33,8 +34,9 @@ export default function Home() {
         <div>
           <h2 className="flex items-center gap-2 text-lg">Boosting <Badge tone={live ? 'ok' : 'idle'}>{live ? 'Live' : 'Off'}</Badge></h2>
           <p className="text-mut">{live ? 'New requests get an offer from your account as soon as they arrive.' : 'Checks nothing and sends nothing.'}</p>
+          {live && st && <p className="mt-1 text-sm text-mut">{st.backoffUntil ? 'Eldorado asked us to slow down. Waiting a moment.' : `Last check ${ago(st.lastCheckAt)}.`}{st.waitingChats ? ` ${st.waitingChats} chat(s) wait for the buyer.` : ''}</p>}
         </div>
-        <div className="flex gap-8">{fig(on.length, 'games on')}{fig(need.length, 'without prices')}</div>
+        <div className="flex gap-8">{fig(on.length, 'games on')}{fig(need.length, 'without prices')}{live && st && fig(st.today.offers, 'offers today')}{live && st && fig(st.today.skipped, 'skipped today')}</div>
         <Link to="/dashboard/boost" className="rounded-lg border border-acc bg-acc px-3.5 py-2 text-center font-ui font-extrabold text-ink">Open Boost bot</Link>
       </section>
       <div className="grid gap-4 md:grid-cols-2">
@@ -51,6 +53,14 @@ export default function Home() {
           </ul>
         </Card>
         <div className="grid content-start gap-4">
+          {live && st?.recent?.length > 0 && (
+            <Card title="Latest offers">
+              <ul className="grid gap-2 text-sm">{st.recent.map((r) => (
+                <li key={r.ts} className="flex justify-between gap-3"><span className="min-w-0 truncate">{r.game} · {r.category} · {r.buyer}</span><b>${r.price}</b></li>
+              ))}</ul>
+              <Link to="/dashboard/boost?tab=logs" className="mt-3 inline-block text-sm underline">Open the log</Link>
+            </Card>
+          )}
           <Card title="Your plan">
             {a.access.state === 'trial' && <p>Free trial, <b>{daysLeft(a.access.trialEndsAt)} days</b> left (until {fmtDay(a.access.trialEndsAt)}).</p>}
             {a.access.state === 'subscribed' && <p>Active until {fmtDay(a.access.subscriptionEndsAt)}.</p>}

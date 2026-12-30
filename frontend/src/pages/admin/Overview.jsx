@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
-import { Card } from '../../components/ui/index.js';
+import { api } from '../../api/client.js';
+import { Alert, Card, Toggle } from '../../components/ui/index.js';
 import { PageTitle } from '../../components/layout/PageTitle.jsx';
 import { adminAuth } from '../../auth/makeAuth.jsx';
-import { useFetch } from '../../lib/hooks.js';
+import { useAction, useFetch } from '../../lib/hooks.js';
 import { can } from './AdminLayout.jsx';
 
 function Pending() {
@@ -33,6 +34,21 @@ function Numbers() {
   );
 }
 
+function Engine() {
+  const { data, reload } = useFetch('/api/admin/worker');
+  const set = useAction(async (enabled) => { await api.put('/api/admin/worker', { enabled }); await reload(); });
+  return (
+    <Card title="Boost engine" className="md:col-span-2">
+      <div className="grid gap-3 text-sm">
+        <Toggle label="Engine switch (off = every bot stops at once)" checked={!!data?.enabled} onChange={(v) => set.run(v)} />
+        {data && !data.started && <Alert tone="info">The server was not started with the engine (WORKER=on and ELDORADO_MODE=real), so no bot is running now.</Alert>}
+        {data?.started && <p className="text-mut">Running. Bots Live now: <b className="text-tx">{data.active}</b>{data.lastTickAt ? `, last check ${new Date(data.lastTickAt).toLocaleTimeString()}` : ''}.</p>}
+        <Alert tone="error">{set.error}</Alert>
+      </div>
+    </Card>
+  );
+}
+
 export default function Overview() {
   const { account } = adminAuth.useAuth();
   return (
@@ -40,6 +56,7 @@ export default function Overview() {
       <PageTitle title="Overview" />
       <div className="grid gap-4 md:grid-cols-2">
         {can(account, 'users.read') && <Numbers />}
+        {can(account, 'settings.read') && <Engine />}
         {can(account, 'stores.read') && <Pending />}
         <Card title="Your access"><p className="text-sm text-mut">Role: <b className="text-tx">{account.role || 'none'}</b></p>
           <p className="mt-1 text-sm text-mut">Sections: <b className="text-tx">{account.sections ? account.sections.join(', ') : 'all of the role'}</b></p></Card>

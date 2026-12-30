@@ -7,7 +7,7 @@ import { publicUser } from './present.js';
 import { credentialStatus, submitCredentials, removeCredentials } from '../services/stores.js';
 import { listLimitEvents } from '../services/limits.js';
 import R from '../../core/src/rules.js';
-import { clearActivity, clearLogs, listActivity, listLogs, resetStart } from '../services/activity.js';
+import { botStatus, clearActivity, clearLogs, listActivity, listLogs, resetStart } from '../services/activity.js';
 import { alertStatus, saveTelegram, saveDiscord, testTelegram, testDiscord } from '../services/alerts.js';
 import { listImages, readImage, removeImage, saveImage } from '../services/chatImages.js';
 import { describeAll, testRequest } from '../services/serviceInfo.js';
@@ -92,6 +92,8 @@ export function meRouter(ctx) {
     await startSession(ctx, res, 'user', req.user.id); // this one stays signed in
     res.json({ ok: true });
   });
+
+  r.get('/bot-status', async (req, res) => res.json({ mode: (await loadSettings(store, req.user.id)).settings.mode, ...(await botStatus(store, req.user.id)) }));
 
   r.get('/limits', async (req, res) => res.json({ events: await listLimitEvents(store, { userId: req.user.id }, 100) }));
   return r;

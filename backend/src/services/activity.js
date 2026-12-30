@@ -47,8 +47,13 @@ export async function listLogs(store, userId, q = {}) {
   return { total: all.length, matched: rows.length, counts, games, categories, page, size, entries: rows.slice((page - 1) * size, page * size) };
 }
 export const clearLogs = (store, userId) => store.delete('bootLogs', { userId });
+// Going Live again after Off: what arrived meanwhile is marked as seen, not answered (the worker reads this flag).
+export const markNeedBaseline = (store, userId) => setState(store, userId, { needBaseline: true });
+export const getState = state;
+export const patchState = setState;
+
 // "Reset starting point": the bot forgets which requests it has seen (the worker reads this).
-export const resetStart = (store, userId) => setState(store, userId, { seen: [], seenResetAt: Date.now() });
+export const resetStart = (store, userId) => setState(store, userId, { seen: [], seenResetAt: Date.now(), needBaseline: true });
 
 // ---- Activity page: runs and errors (rate limits and blocks from Eldorado are errors too) ----
 const LIMIT_KIND = { 429: 'rate-limit', 403: 'forbidden' };
@@ -83,3 +88,20 @@ export async function listActivity(store, userId, q = {}) {
 }
 const all = (rows) => rows.length;
 export const clearActivity = (store, userId) => setState(store, userId, { activityClearedAt: Date.now() });
+
+// ---- numbers for Home and for the admin "Bots" page ----
+const startOfDay = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+
+export async function botStatus(store, userId, now = Date.now()) {
+  const st = (await state(store, userId)) || {};
+  const logs = (await store.find('bootLogs', { userId, ts: { $gte: now - DAY } }, { sort: { ts: -1 }, limit: 600 }));
+  const today = logs.filter((l) => l.ts >= startOfDay(now) && l.kind === 'request');
+  const sent = (l) => String(l.outcome || '').startsWith('SENT');
+  return {
+    lastCheckAt: st.lastCheckAt || null,
+    backoffUntil: st.backoffUntil && st.backoffUntil > now ? st.backoffUntil : null,
+    waitingChats: Object.keys(st.pendingChats || {}).length,
+    today: { offers: today.filter(sent).length, skipped: today.filter((l) => l.action !== 'offer').length, errors: logs.filter((l) => l.kind === 'error' && l.ts >= startOfDay(now)).length },
+    recent: logs.filter((l) => l.kind === 'request' && sent(l)).slice(0, 5).map((l) => ({ ts: l.ts, game: l.gameName || l.game, category: l.category, buyer: l.buyer, price: l.price, delivery: l.delivery })),
+  };
+}
