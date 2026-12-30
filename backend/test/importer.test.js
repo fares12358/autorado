@@ -107,3 +107,44 @@ test('own picture: uploaded once to Eldorado with the token and returned as file
   assert.equal(w.uploads, 1);
   assert.equal((await c.post('/api/me/importer/image', { dataUrl: png, name: 'x.gif', mime: 'image/gif' })).body.ok, false);
 });
+
+test('prepare after a single row edit: no store read, forms come back, the store index is kept', async () => {
+  const { c } = await setup('m9@example.com');
+  const r = (await c.post('/api/me/importer/read', { url: 'https://www.eldorado.gg/users/SOMEONE/shop/CustomItem?gameId=319' })).body;
+  const first = (await c.post('/api/me/importer/prepare', { rows: r.rows })).body;
+  assert.equal(first.ok, true);
+  assert.ok(first.index && typeof first.index === 'object', 'index returned after a store read');
+  assert.ok(first.forms['319'] && 'tree' in first.forms['319'], 'full game form returned');
+  const edited = first.rows.map((x, i) => (i === 0 ? { ...x, title: '', price: 12.5 } : x));
+  const next = (await c.post('/api/me/importer/prepare', { rows: edited, checkStore: false, index: first.index })).body;
+  assert.equal(next.ok, true);
+  assert.equal(next.index, undefined);
+  assert.equal(next.rows[0].blocked, true);
+  assert.ok(next.rows[0].errors.some((e) => /title is empty/.test(e)));
+  assert.equal(next.rows[0].price, 12.5);
+});
+
+test('read progress: real page numbers while reading, nothing after', async () => {
+  const { c, user, w } = await setup('m10@example.com');
+  assert.equal((await c.get('/api/me/importer/progress')).body.reading, false);
+  const inner = w.fetch, seen = [];
+  let svc;
+  const wrapped = async (url, init = {}) => {
+    const p = url.replace('https://www.eldorado.gg', '');
+    if (p.startsWith('/api/v1/item-management/offers?')) {
+      seen.push(await svc.progress(user.id)); // what the page would see between two pages
+      const res = await inner(url, init), j = JSON.parse(await res.text());
+      return { status: 200, ok: true, text: async () => JSON.stringify({ ...j, totalPages: 2 }) };
+    }
+    return inner(url, init);
+  };
+  svc = app.ctx.importer = createImporterService(app.ctx, { fetchImpl: wrapped, sleep: async () => {}, gapMs: 0, readGapMs: 0 });
+  const r = (await c.post('/api/me/importer/read', { url: 'https://www.eldorado.gg/users/SOMEONE/shop/CustomItem?gameId=319' })).body;
+  assert.equal(r.ok, true, r.message);
+  assert.equal(seen.length, 2);
+  assert.equal(seen[0].reading, true);
+  assert.equal(seen[0].pct, 0);
+  assert.equal(seen[1].pct, 35);                       // page 1 of 2 of the only game = half of the 70 percent
+  assert.match(seen[1].text, /page 1 of 2/);
+  assert.equal((await app.ctx.importer.progress(user.id)).reading, false);
+});

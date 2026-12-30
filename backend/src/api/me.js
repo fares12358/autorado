@@ -125,6 +125,7 @@ export function meRouter(ctx) {
   const impOk = (req) => { if (!sectionAllowed(req.user, 'importer')) throw forbidden('section_not_allowed'); return req.user.id; };
   r.get('/importer', async (req, res) => res.json(await imp.state(impOk(req))));
   r.get('/importer/queue', async (req, res) => { const u = impOk(req); res.json({ queue: await imp.queue(u), log: await imp.log(u), state: await imp.state(u) }); });
+  r.get('/importer/progress', async (req, res) => res.json(await imp.progress(impOk(req))));
   r.post('/importer/read', async (req, res) => res.json(await imp.read(impOk(req), req.body.url)));
   r.post('/importer/libraries', async (req, res) => res.json(await imp.libraries(impOk(req), req.body.gameIds)));
   r.post('/importer/image', async (req, res) => res.json(await imp.image(impOk(req), req.body)));
