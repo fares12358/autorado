@@ -1,0 +1,10 @@
+{
+  "name": "autorado",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check:secrets": "node scripts/check-secrets.js",
+    "test": "npm test --prefix backend",
+    "build": "npm run build --prefix frontend"
+  }
+}

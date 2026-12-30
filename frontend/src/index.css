@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+/* Fonts and tokens: same white / yellow / black look as the extension. */
+@font-face { font-family: Sora; src: url(/fonts/Sora-Medium.woff2) format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: Sora; src: url(/fonts/Sora-ExtraBold.woff2) format("woff2"); font-weight: 800; font-display: swap; }
+@font-face { font-family: Figtree; src: url(/fonts/Figtree.woff2) format("woff2"); font-weight: 300 900; font-display: swap; }
+
+:root {
+  --bg: #ffffff; --side: #0a0a0a; --card: #ffffff; --card2: #f6f6f4; --line: #e3e3df; --tx: #0a0a0a; --mut: #5a5a55;
+  --acc: #f5b63a; --acc-t: #0a0a0a; --ink: #0a0a0a; --hover: #f6f6f4; --soft: #fff2d2;
+  --ok: #15803d; --ok-bg: #e3f5ec; --warn: #7a4f00; --warn-bg: #fff2d2; --err: #b3261e; --err-bg: #fdecea;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0a0a0a; --card: #171716; --card2: #242422; --line: #2c2c29; --tx: #ffffff; --mut: #b0b0a9; --acc-t: #f5b63a;
+    --hover: #1d1d1b; --soft: #33270b; --ok: #4ade80; --ok-bg: rgba(74, 222, 128, 0.14); --warn: #f5b63a; --warn-bg: #33270b;
+    --err: #ff8a80; --err-bg: #3a1512; color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-surface: var(--bg);
+  --color-side: var(--side);
+  --color-card: var(--card);
+  --color-card2: var(--card2);
+  --color-line: var(--line);
+  --color-tx: var(--tx);
+  --color-mut: var(--mut);
+  --color-acc: var(--acc);
+  --color-acc-t: var(--acc-t);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-err: var(--err);
+  --color-err-bg: var(--err-bg);
+  --font-ui: Sora, system-ui, "Segoe UI", Tahoma, sans-serif;
+  --font-body: Figtree, "Segoe UI", system-ui, Tahoma, sans-serif;
+}
+
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--tx); font: 400 15px/1.5 var(--font-body); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { font-family: var(--font-ui); font-weight: 800; margin: 0; }
+:focus-visible { outline: 2px solid var(--acc-t); outline-offset: 2px; }

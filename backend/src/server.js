@@ -1,0 +1,18 @@
+import { loadConfig } from './config.js';
+import { openStore } from './store/index.js';
+import { createMailer } from './mailer.js';
+import { createEldorado } from './eldorado/storeName.js';
+import { loadKeyRing } from './lib/secrets.js';
+import { createApp } from './app.js';
+import { seedAdmin } from './services/seedAdmin.js';
+
+const cfg = loadConfig();
+const store = await openStore(cfg);
+const ctx = { cfg, store, mailer: createMailer(cfg), eldorado: createEldorado(cfg), ring: loadKeyRing(cfg) };
+// Local dev only: the in-memory store starts empty, so ADMIN_EMAIL/ADMIN_PASSWORD create an admin at boot.
+if (store.kind === 'memory' && process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) await seedAdmin(store, cfg, process.env.ADMIN_EMAIL.toLowerCase(), process.env.ADMIN_PASSWORD);
+const server = createApp(ctx).listen(cfg.port, () => console.log(`[api] listening on ${cfg.port} (${store.kind} store, eldorado ${cfg.eldoradoMode})`));
+
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, () => server.close(async () => { await store.close(); process.exit(0); }));
+}

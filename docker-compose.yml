@@ -1,0 +1,30 @@
+# Nginx and SSL run on the host. These containers listen on 127.0.0.1 only.
+#   host Nginx: autorado.fares-dev.tech      -> 127.0.0.1:8080 (web)
+#               api.autorado.fares-dev.tech  -> 127.0.0.1:4000 (api)
+# MongoDB is Atlas (MONGODB_URI in .env), so there is no database container.
+services:
+  api:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      CREDENTIALS_KEY_FILE: /run/secrets/credentials_key
+    secrets: [credentials_key]
+    ports: ["127.0.0.1:4000:4000"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 30s
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-}
+    restart: unless-stopped
+    ports: ["127.0.0.1:8080:80"]
+
+secrets:
+  credentials_key:
+    file: ./secrets/credentials_key

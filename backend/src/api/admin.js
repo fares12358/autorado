@@ -1,0 +1,188 @@
+// /api/admin : the admin area. Every route needs a permission; sections can be switched off per admin account.
+import { Router } from 'express';
+import bcrypt from 'bcryptjs';
+import { bad, email, notFound, password, str, forbidden, unauthorized, conflict } from '../lib/http.js';
+import { requireRealm, revokeAll } from '../lib/session.js';
+import { loadAdminAccess, PERMISSIONS, SECTIONS } from '../services/rbac.js';
+import { adminUserRow, publicAdmin } from './present.js';
+import { getDefaults, saveDefaults } from '../services/defaults.js';
+import { approveClaim, rejectClaim, credentialStatus } from '../services/stores.js';
+import { listLimitEvents } from '../services/limits.js';
+import { DuplicateKeyError } from '../store/schema.js';
+
+const date = (v) => {
+  if (v === null) return null;
+  const d = new Date(v);
+  if (typeof v !== 'string' || Number.isNaN(d.getTime())) throw bad('invalid_date');
+  return d;
+};
+function permissions(v) {
+  if (!v || typeof v !== 'object') throw bad('invalid_permissions');
+  const out = {};
+  for (const k of ['boost', 'items', 'topups', 'importer']) out[k] = v[k] === true;
+  if (!Array.isArray(v.games) || v.games.length > 100) throw bad('invalid_permissions');
+  out.games = v.games.map((g) => str(g, 'game', { max: 40 }));
+  return out;
+}
+const permList = (v) => {
+  if (!Array.isArray(v) || !v.every((p) => p === '*' || PERMISSIONS.includes(p))) throw bad('invalid_permissions');
+  return v;
+};
+const sectionList = (v) => {
+  if (v === null || v === undefined) return null;
+  if (!Array.isArray(v) || !v.every((s) => SECTIONS.includes(s))) throw bad('invalid_sections');
+  return v;
+};
+
+export function adminRouter(ctx) {
+  const r = Router();
+  const { store, cfg } = ctx;
+  const signedIn = requireRealm(ctx, 'admin');
+  const need = (perm) => [signedIn, async (req, _res, next) => {
+    const { permissions: p } = await loadAdminAccess(store, req.admin);
+    if (!p.includes(perm)) throw forbidden('missing_permission');
+    next();
+  }];
+  const audit = (req, action, target) => store.insert('audit', { at: new Date(), adminId: req.admin.id, action, target: target ?? null });
+
+  r.get('/meta', signedIn, (_req, res) => res.json({ permissions: PERMISSIONS, sections: SECTIONS }));
+
+  // ----- users
+  r.get('/users', ...need('users.read'), async (req, res) => {
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
+    const rows = (await store.find('users', {}, { sort: { createdAt: -1 }, limit: 500 })).filter((u) => !q || u.email.includes(q));
+    res.json({ users: rows.map(adminUserRow) });
+  });
+  r.get('/users/:id', ...need('users.read'), async (req, res) => {
+    const u = await store.findOne('users', { id: req.params.id });
+    if (!u) throw notFound();
+    res.json({ user: adminUserRow(u), setup: await credentialStatus(store, u) });
+  });
+  r.patch('/users/:id', ...need('users.write'), async (req, res) => {
+    const u = await store.findOne('users', { id: req.params.id });
+    if (!u) throw notFound();
+    const set = {};
+    const b = req.body;
+    if (b.status !== undefined) {
+      if (!['active', 'banned'].includes(b.status) || u.status === 'pending') throw bad('invalid_status');
+      set.status = b.status;
+    }
+    if (b.language !== undefined) set.language = ['ar', 'en'].includes(b.language) ? b.language : (() => { throw bad('invalid_language'); })();
+    if (b.permissions !== undefined) set.permissions = permissions(b.permissions);
+    if (b.trialEndsAt !== undefined) set.trialEndsAt = date(b.trialEndsAt);
+    if (b.subscriptionEndsAt !== undefined) set.subscriptionEndsAt = date(b.subscriptionEndsAt);
+    await store.update('users', { id: u.id }, set);
+    if (set.status === 'banned') await revokeAll(store, 'user', u.id);
+    await audit(req, 'user.update', u.id);
+    res.json({ user: adminUserRow(await store.findOne('users', { id: u.id })) });
+  });
+
+  // ----- defaults for new accounts
+  r.get('/defaults', ...need('settings.read'), async (_req, res) => res.json({ defaults: await getDefaults(store, cfg) }));
+  r.put('/defaults', ...need('settings.write'), async (req, res) => {
+    const trialDays = Number(req.body.trialDays);
+    if (!Number.isInteger(trialDays) || trialDays < 0 || trialDays > 365) throw bad('invalid_trial_days');
+    await saveDefaults(store, { trialDays, permissions: permissions(req.body.permissions) });
+    await audit(req, 'defaults.update');
+    res.json({ defaults: await getDefaults(store, cfg) });
+  });
+
+  // ----- stores and approvals
+  r.get('/stores', ...need('stores.read'), async (_req, res) => {
+    const stores = await store.find('stores', {}, { sort: { createdAt: -1 }, limit: 500 });
+    const users = await store.find('users', { id: { $in: stores.map((s) => s.ownerUserId) } });
+    const mail = new Map(users.map((u) => [u.id, u.email]));
+    res.json({ stores: stores.map((s) => ({ id: s.id, name: s.name, ownerUserId: s.ownerUserId, ownerEmail: mail.get(s.ownerUserId) || null })) });
+  });
+  r.get('/store-claims', ...need('stores.read'), async (req, res) => {
+    const status = ['pending', 'approved', 'rejected'].includes(req.query.status) ? req.query.status : 'pending';
+    const claims = await store.find('storeClaims', { status }, { sort: { createdAt: -1 }, limit: 200 });
+    const ids = [...new Set(claims.flatMap((c) => [c.userId, c.ownerUserId].filter(Boolean)))];
+    const mail = new Map((await store.find('users', { id: { $in: ids } })).map((u) => [u.id, u.email]));
+    res.json({
+      claims: claims.map((c) => ({
+        id: c.id, status: c.status, kind: c.kind, storeName: c.storeName, currentStoreName: c.currentStoreName,
+        userId: c.userId, userEmail: mail.get(c.userId) || null, ownerEmail: mail.get(c.ownerUserId) || null, createdAt: c.createdAt,
+      })),
+    });
+  });
+  r.post('/store-claims/:id/approve', ...need('stores.approve'), async (req, res) => {
+    const out = await approveClaim(store, req.params.id, req.admin.id);
+    await audit(req, 'claim.approve', req.params.id);
+    res.json({ ok: true, ...out });
+  });
+  r.post('/store-claims/:id/reject', ...need('stores.approve'), async (req, res) => {
+    await rejectClaim(store, req.params.id, req.admin.id);
+    await audit(req, 'claim.reject', req.params.id);
+    res.json({ ok: true });
+  });
+
+  // ----- limits
+  r.get('/limits', ...need('limits.read'), async (req, res) => {
+    const filter = typeof req.query.userId === 'string' ? { userId: req.query.userId } : {};
+    res.json({ events: await listLimitEvents(store, filter, 200) });
+  });
+
+  // ----- roles and admin accounts
+  r.get('/roles', ...need('admins.manage'), async (_req, res) => res.json({ roles: await store.find('roles', {}, { sort: { name: 1 } }) }));
+  r.post('/roles', ...need('admins.manage'), async (req, res) => {
+    try {
+      const role = await store.insert('roles', { name: str(req.body.name, 'name', { max: 60 }), permissions: permList(req.body.permissions), createdAt: new Date() });
+      await audit(req, 'role.create', role.id);
+      res.status(201).json({ role });
+    } catch (e) {
+      if (e instanceof DuplicateKeyError) throw conflict('role_exists');
+      throw e;
+    }
+  });
+  r.patch('/roles/:id', ...need('admins.manage'), async (req, res) => {
+    const role = await store.findOne('roles', { id: req.params.id });
+    if (!role) throw notFound();
+    const set = {};
+    if (req.body.permissions !== undefined) set.permissions = permList(req.body.permissions);
+    if (req.body.name !== undefined) set.name = str(req.body.name, 'name', { max: 60 });
+    await store.update('roles', { id: role.id }, set);
+    await audit(req, 'role.update', role.id);
+    res.json({ role: await store.findOne('roles', { id: role.id }) });
+  });
+
+  r.get('/admins', ...need('admins.manage'), async (_req, res) => {
+    const admins = await store.find('admins', {}, { sort: { createdAt: 1 } });
+    res.json({ admins: await Promise.all(admins.map((a) => publicAdmin(store, a).then((p) => ({ ...p, status: a.status })))) });
+  });
+  r.post('/admins', ...need('admins.manage'), async (req, res) => {
+    const role = await store.findOne('roles', { id: str(req.body.roleId, 'roleId') });
+    if (!role) throw bad('invalid_role');
+    try {
+      const a = await store.insert('admins', {
+        email: email(req.body.email), passwordHash: await bcrypt.hash(password(req.body.password), cfg.bcryptRounds),
+        roleId: role.id, sections: sectionList(req.body.sections), status: 'active', createdAt: new Date(),
+      });
+      await audit(req, 'admin.create', a.id);
+      res.status(201).json({ admin: await publicAdmin(store, a) });
+    } catch (e) {
+      if (e instanceof DuplicateKeyError) throw conflict('admin_exists');
+      throw e;
+    }
+  });
+  r.patch('/admins/:id', ...need('admins.manage'), async (req, res) => {
+    const a = await store.findOne('admins', { id: req.params.id });
+    if (!a) throw notFound();
+    const set = {};
+    if (req.body.roleId !== undefined) {
+      if (!(await store.findOne('roles', { id: req.body.roleId }))) throw bad('invalid_role');
+      set.roleId = req.body.roleId;
+    }
+    if (req.body.sections !== undefined) set.sections = sectionList(req.body.sections);
+    if (req.body.status !== undefined) {
+      if (!['active', 'disabled'].includes(req.body.status)) throw bad('invalid_status');
+      if (a.id === req.admin.id && req.body.status !== 'active') throw bad('cannot_disable_self');
+      set.status = req.body.status;
+    }
+    await store.update('admins', { id: a.id }, set);
+    if (set.status === 'disabled') await revokeAll(store, 'admin', a.id);
+    await audit(req, 'admin.update', a.id);
+    res.json({ admin: await publicAdmin(store, await store.findOne('admins', { id: a.id })) });
+  });
+  return r;
+}

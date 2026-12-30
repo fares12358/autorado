@@ -1,0 +1,42 @@
+import express from 'express';
+import helmet from 'helmet';
+import cors from 'cors';
+import cookieParser from 'cookie-parser';
+import { HttpError } from './lib/http.js';
+import { authRouter } from './api/auth.js';
+import { meRouter } from './api/me.js';
+import { adminRouter } from './api/admin.js';
+
+// ctx = { cfg, store, mailer, eldorado, ring }
+export function createApp(ctx) {
+  const app = express();
+  app.set('trust proxy', ctx.cfg.trustProxy);
+  app.disable('x-powered-by');
+  app.use(helmet());
+  app.use(cors({ origin: ctx.cfg.siteOrigin, credentials: true }));
+  app.use(express.json({ limit: '100kb' }));
+  app.use(cookieParser());
+
+  // Cookie auth: browsers cannot send this custom header cross-site without CORS approval, so it blocks CSRF.
+  app.use('/api', (req, res, next) => {
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+    if (req.get('x-requested-with') !== 'autorado') return res.status(403).json({ error: 'csrf' });
+    next();
+  });
+
+  app.get('/api/health', (_req, res) => res.json({ ok: true }));
+  app.use('/api/auth', authRouter(ctx, 'user'));
+  app.use('/api/me', meRouter(ctx));
+  app.use('/api/admin/auth', authRouter(ctx, 'admin'));
+  app.use('/api/admin', adminRouter(ctx));
+
+  app.use('/api', (_req, res) => res.status(404).json({ error: 'not_found' }));
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, _req, res, _next) => {
+    if (err instanceof HttpError) return res.status(err.status).json({ error: err.code, message: err.message });
+    if (err?.type === 'entity.parse.failed') return res.status(400).json({ error: 'bad_json' });
+    console.error('[error]', err); // never log request bodies: they can hold keys
+    res.status(500).json({ error: 'server_error' });
+  });
+  return app;
+}
