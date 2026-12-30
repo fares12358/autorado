@@ -21,7 +21,7 @@ const server = http.createServer((req, res) => {
       if (b.clientSecret !== 'good-secret') return send(401, { message: 'bad' });
       return send(200, { accessToken: mode.token || jwt({ sub: 'u1' }), expiresIn: 900 });
     }
-    if (req.url === '/api/users/me') return mode.noMe ? send(404, {}) : send(200, { id: 'u1', username: 'TheStore' });
+    if (req.url === '/api/users/me') return mode.noMe ? send(404, {}) : mode.emptyMe ? send(200, { id: 'u1' }) : send(200, { id: 'u1', username: 'TheStore' });
     if (req.url.startsWith('/api/boostingOffers/me/boostingRequests/received')) return send(200, { results: [{ id: 'a' }] });
     if (req.url.startsWith('/api/boostingOffers/boostingRequests/')) return send(mode.getStatus || 200, { id: 'a' });
     send(404, {});
@@ -74,20 +74,26 @@ test('wrong keys, 429 (with limit event), 403, bot-check page and network errors
   await assert.rejects(dead.getToken({ clientId: 'id1', clientSecret: 'super-secret-xyz' }), (e) => e.kind === 'unreachable' && !e.message.includes('super-secret-xyz'));
 });
 
-test('store name: from the token claims, else from /api/users/me, else a clear error', async () => {
+test('store name: /api/users/me username first, token claim only as a fallback, else a clear error', async () => {
   assert.equal(storeNameFromClaims({ sub: 'x', username: 'ClaimStore' }), 'ClaimStore');
   assert.equal(storeNameFromClaims({ name: 'a@b.com' }), null); // an email is not a store name
-  assert.equal(storeNameFromProfile({ username: 'P' }), 'P');
+  assert.equal(storeNameFromProfile({ username: 'P', email: 'a@b.com' }), 'P');
   assert.equal(claimsOf('not-a-jwt'), null);
   const cfg = { eldoradoMode: 'real', eldoradoBase: base };
   const keys = { clientId: 'id1', clientSecret: 'good-secret' };
-  fresh({ token: jwt({ sub: 'u', username: 'ClaimStore' }) });
-  assert.equal(await createEldorado(cfg).readStoreName(keys), 'ClaimStore');
-  assert.equal(seen.length, 1); // the token was enough, no second call
   fresh();
   assert.equal(await createEldorado(cfg).readStoreName(keys), 'TheStore');
+  assert.equal(seen[1].url, '/api/users/me');
+  assert.equal(seen[1].auth.startsWith('Bearer '), true);
+  assert.equal(seen[1].cookie, undefined);
+  fresh({ token: jwt({ sub: 'u', username: 'ClaimStore' }) }); // profile wins over a claim
+  assert.equal(await createEldorado(cfg).readStoreName(keys), 'TheStore');
+  fresh({ emptyMe: true, token: jwt({ sub: 'u', username: 'ClaimStore' }) }); // profile answers without a name: use the claim
+  assert.equal(await createEldorado(cfg).readStoreName(keys), 'ClaimStore');
   fresh({ noMe: true });
   await assert.rejects(createEldorado(cfg).readStoreName(keys), (e) => e.status === 502);
+  fresh({ emptyMe: true });
+  assert.equal(await createEldorado(cfg).readStoreName(keys), null);
   fresh();
   await assert.rejects(createEldorado(cfg).readStoreName({ clientId: 'id1', clientSecret: 'nope-nope' }), (e) => e.status === 401 && e.code === 'eldorado_rejected');
   fresh({ tokenStatus: 429 });
@@ -95,7 +101,7 @@ test('store name: from the token claims, else from /api/users/me, else a clear e
 });
 
 test('the Setup page works end to end in "real" mode against the mock', async () => {
-  fresh({ token: jwt({ username: 'MockShop' }) });
+  fresh();
   const app = await startApp({ ELDORADO_MODE: 'real', ELDORADO_BASE: base });
   const { c } = await registerUser(app);
   const bad = await c.post('/api/me/credentials', { clientId: 'id1', clientSecret: 'wrong-secret-123' });
@@ -103,7 +109,7 @@ test('the Setup page works end to end in "real" mode against the mock', async ()
   assert.equal(bad.body.error, 'eldorado_rejected');
   const ok = await c.post('/api/me/credentials', { clientId: 'id1', clientSecret: 'good-secret' });
   assert.equal(ok.body.outcome, 'saved');
-  assert.equal(ok.body.store.name, 'MockShop');
+  assert.equal(ok.body.store.name, 'TheStore');
   assert.equal(JSON.stringify(ok.body).includes('good-secret'), false);
   await app.close();
 });
