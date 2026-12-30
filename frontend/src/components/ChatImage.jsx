@@ -1,4 +1,5 @@
 // A chat picture slot: "global" is the main one, "<game>:<category>" belongs to one request type.
+import { Toast } from './ui/Toast.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { api, errorCode } from '../api/client.js';
 import { messageFor } from '../lib/messages.js';
@@ -40,7 +41,7 @@ export function ChatImage({ slot, title }) {
         <p className="mb-2 text-sm text-mut">PNG, JPG or WebP, up to 1.5 MB. Saved on your account.</p>
         <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={pick} />
         <div className="flex gap-2"><Button size="sm" onClick={() => input.current.click()}>Choose image</Button>{info && <Button size="sm" variant="danger" onClick={remove}>Remove image</Button>}</div>
-        {err && <div className="mt-2"><Alert tone="error">{err}</Alert></div>}
+        {err && <div className="mt-2"><Toast tone="error">{err}</Toast></div>}
       </div>
     </div>
   );

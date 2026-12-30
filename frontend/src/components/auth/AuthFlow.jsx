@@ -1,4 +1,5 @@
 // Login, register (with email code), forgot and reset in one place. Used by /dashboard/login and /admin/login.
+import { Toast } from '../ui/Toast.jsx';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
@@ -44,7 +45,7 @@ export function AuthFlow({ realm, auth, home }) {
         <form className="grid gap-4" onSubmit={submit(doRegister)}>
           {emailField}
           <PasswordInput label="Password" hint="At least 8 characters" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
-          <Alert tone="error">{doRegister.error}</Alert>
+          <Toast tone="error">{doRegister.error}</Toast>
           <Button variant="primary" block loading={doRegister.loading}>Send code</Button>
         </form>
       </AuthLayout>
@@ -52,7 +53,7 @@ export function AuthFlow({ realm, auth, home }) {
       <AuthLayout title="Check your email" subtitle={`We sent a 6-digit code to ${email}.`} footer={<button className={link} onClick={() => setStep(1)}>Use another email</button>}>
         <form className="grid gap-4" onSubmit={submit(doVerify)}>
           <Input label="Code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
-          <Alert tone="error">{doVerify.error || doResend.error}</Alert>
+          <Toast tone="error">{doVerify.error || doResend.error}</Toast>
           <Button variant="primary" block loading={doVerify.loading} disabled={code.length !== 6}>Verify and continue</Button>
           <Button type="button" variant="ghost" block disabled={wait > 0} loading={doResend.loading} onClick={() => doResend.run()}>{wait > 0 ? `Send again in ${wait}s` : 'Send the code again'}</Button>
         </form>
@@ -64,7 +65,7 @@ export function AuthFlow({ realm, auth, home }) {
       <AuthLayout title="Forgot password" subtitle="We email you a 6-digit code." footer={<button className={link} onClick={() => go('login')}>Back to sign in</button>}>
         <form className="grid gap-4" onSubmit={submit(doForgot)}>
           {emailField}
-          <Alert tone="error">{doForgot.error}</Alert>
+          <Toast tone="error">{doForgot.error}</Toast>
           <Button variant="primary" block loading={doForgot.loading}>Send code</Button>
           <button type="button" className={`${link} text-sm`} onClick={() => go('reset')}>I already have a code</button>
         </form>
@@ -78,7 +79,7 @@ export function AuthFlow({ realm, auth, home }) {
           {emailField}
           <Input label="Code" inputMode="numeric" maxLength={6} required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
           <PasswordInput label="New password" hint="At least 8 characters" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
-          <Alert tone="error">{doReset.error}</Alert>
+          <Toast tone="error">{doReset.error}</Toast>
           <Button variant="primary" block loading={doReset.loading}>Change password</Button>
         </form>
       </AuthLayout>
@@ -87,10 +88,10 @@ export function AuthFlow({ realm, auth, home }) {
   return (
     <AuthLayout title={`${who} sign in`} footer={!isAdmin && <>New here? <button className={link} onClick={() => go('register')}>Create an account</button></>}>
       <form className="grid gap-4" onSubmit={submit(doLogin)}>
-        <Alert tone="ok">{done}</Alert>
+        <Toast tone="ok">{done}</Toast>
         {emailField}
         <PasswordInput label="Password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-        <Alert tone="error">{doLogin.error}</Alert>
+        <Toast tone="error">{doLogin.error}</Toast>
         <Button variant="primary" block loading={doLogin.loading}>Sign in</Button>
         <button type="button" className={`${link} text-sm`} onClick={() => go('forgot')}>Forgot password?</button>
       </form>

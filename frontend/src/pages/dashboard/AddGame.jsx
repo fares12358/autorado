@@ -57,13 +57,13 @@ export default function AddGame() {
             {added(g.id) ? <Badge tone="ok">Added</Badge> : <Button variant="primary" loading={busy === g.id} onClick={() => addFound(g)}>Add</Button>}</div>
         ))}</div>}
       </div>
-      <div className="grid gap-2">
-        {!list.length && <p className="text-mut">No game matches. Change the search or the filter, or add it under “My game is not here”.</p>}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {!list.length && <p className="text-mut sm:col-span-2 xl:col-span-3">No game matches. Change the search or the filter, or add it under “My game is not here”.</p>}
         {list.map((g) => (
           <article key={g.id} className="flex items-center gap-3 rounded-2xl border border-line bg-card p-3">
-            <span className="grid size-10 place-items-center rounded-lg bg-acc font-ui font-extrabold text-ink" aria-hidden="true">{mono(g.name)}</span>
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-acc font-ui font-extrabold text-ink" aria-hidden="true">{mono(g.name)}</span>
             <div className="min-w-0 flex-1"><b className="block truncate">{g.name}</b><small className="text-mut">{plural(g.categories.length, 'request type')}</small></div>
-            {added(g.id) ? <Badge tone="ok">Added</Badge> : <Button variant="primary" loading={busy === g.id} onClick={() => add(g)} aria-label={`Add ${g.name}`}>Add</Button>}
+            {added(g.id) ? <Badge tone="ok">Added</Badge> : g.allowed === false ? <Badge tone="idle">Not allowed</Badge> : <Button variant="primary" loading={busy === g.id} onClick={() => add(g)} aria-label={`Add ${g.name}`}>Add</Button>}
           </article>
         ))}
       </div>

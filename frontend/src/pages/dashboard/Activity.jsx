@@ -1,4 +1,5 @@
 // Activity: when the bot ran and what went wrong (including every 429 and 403 from Eldorado), plus the Limits table.
+import { Select } from '../../components/ui/Select.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
@@ -62,9 +63,9 @@ function Runs() {
         <div role="group" aria-label="Kind" className="inline-flex rounded-lg border border-line bg-card2 p-0.5">
           {TYPES.map(([k, t]) => <button key={k} aria-pressed={f.type === k} onClick={() => set({ type: k })} className={`min-h-8 cursor-pointer rounded-md px-3 text-sm ${f.type === k ? 'bg-acc font-semibold text-ink' : 'text-mut'}`}>{t} {data.counts[k === 'all' ? 'all' : k]}</button>)}
         </div>
-        <select aria-label="Time" className={cls} value={f.range} onChange={(e) => set({ range: e.target.value })}>
+        <Select aria-label="Time" className={cls} value={f.range} onChange={(e) => set({ range: e.target.value })}>
           {[['any', 'Any time'], ['1h', 'Last hour'], ['24h', 'Last 24 hours'], ['7d', 'Last 7 days']].map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-        </select>
+        </Select>
         <Button variant="danger" onClick={() => setAsk(true)}>Clear</Button>
       </div>
       <div className="grid gap-2">

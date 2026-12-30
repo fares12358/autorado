@@ -4,6 +4,8 @@ import { Alert, Badge, Card, SetRow, Switch } from '../../components/ui/index.js
 import { PageTitle } from '../../components/layout/PageTitle.jsx';
 import { useBot } from '../../settings/SettingsContext.jsx';
 import { plural, priceState } from '../../settings/paths.js';
+import { StatusBar, clock, useTick } from '../../components/StatusBar.jsx';
+import { ago, usePolling } from '../../lib/hooks.js';
 
 const HELP = { off: 'The bot does nothing.', live: 'Sends real offers and chat messages.' };
 
@@ -25,7 +27,13 @@ export default function BoostBot() {
   const games = Object.entries(S.games).filter(([, g]) => g.enabled);
   const on = games.filter(([, g]) => g.active !== false);
   const need = services.filter((d) => priceState(d, S).tone === 'need' && S.games[d.g].active !== false).length;
-  const cell = (t, v, s) => <div className="rounded-xl border border-line bg-card p-3"><dt className="text-xs text-mut">{t}</dt><dd className="font-ui text-xl font-extrabold">{v}</dd><small className="text-mut">{s}</small></div>;
+  const { data: st } = usePolling('/api/me/bot-status', 10000);
+  useTick();
+  const live = bot.saved.mode === 'live';
+  const poll = Number(S.pollSeconds) || 5;
+  const fresh = st?.lastCheckAt && (Date.now() - st.lastCheckAt) / 1000 <= Math.max(30, 4 * poll);
+  const hold = st?.backoffUntil;
+  const status = !live ? ['Off', 'The bot is off', 'idle'] : hold ? ['On hold', `Until ${clock(hold)}`, 'rest'] : fresh ? ['Running', `Checked ${ago(st.lastCheckAt)}`, 'ok'] : ['Waiting', 'Waiting for the next check', 'rest'];
   return (
     <>
       <PageTitle title="Boost bot"><Link to="/dashboard/games" className="rounded-lg border border-line px-3 py-2 text-sm hover:border-acc-t md:hidden">Boost games</Link></PageTitle>
@@ -36,12 +44,15 @@ export default function BoostBot() {
           <button className="cursor-pointer font-semibold underline" onClick={bot.reviewPrices}>My prices are right</button>
         </Alert></div>
       )}
-      <dl className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-        {cell('Mode', bot.saved.mode === 'live' ? 'Live' : 'Off', bot.saved.mode === 'live' ? 'Sends real offers' : 'Does nothing')}
-        {cell('Games on', `${on.length} of ${games.length}`, need ? plural(need, 'request type') + ' without prices' : games.length ? 'All prices set' : 'Add your first game')}
-        {cell('Check every', `${Number(S.pollSeconds) || 5} s`, bot.saved.mode === 'off' ? 'The bot is off' : 'When the bot runs')}
-        {cell('Offer limit', +S.maxOffersPerDay ? `${S.maxOffersPerDay} a day` : 'None', +S.maxOffersPerHour ? `${S.maxOffersPerHour} an hour` : 'No hourly limit')}
-      </dl>
+      <StatusBar label="Boost bot status" cells={[
+        { t: 'Mode', v: live ? 'Live' : 'Off', s: live ? 'Sends real offers' : 'Does nothing' },
+        { t: 'Games on', v: `${on.length} of ${games.length}`, s: need ? plural(need, 'request type') + ' without prices' : games.length ? 'All prices set' : 'Add your first game' },
+        { t: 'Last check', v: st?.lastCheckAt ? ago(st.lastCheckAt) : 'Never', s: live ? `Every ${poll} seconds` : 'The bot is off' },
+        { t: 'Requests today', v: st ? st.today.requests : '–', s: st ? `${st.today.skipped} skipped` : '' },
+        { t: 'Offers today', v: st ? st.today.offers : '–', s: +S.maxOffersPerDay ? `Limit: ${S.maxOffersPerDay} a day` : 'Limit: none' },
+        { t: 'Eldorado API', v: hold ? `Paused until ${clock(hold)}` : 'OK', s: hold ? 'Too many requests' : 'No limit active', tone: hold ? 'rest' : 'ok' },
+        { t: 'Bot status', v: status[0], s: status[1], tone: status[2] },
+      ]} />
       <div role="tablist" aria-label="Boost bot sections" className="mb-4 flex gap-2">
         {[['settings', 'Settings'], ['logs', 'Logs']].map(([k, t]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setQs(k === 'settings' ? {} : { tab: k })} className={`cursor-pointer rounded-lg border px-3 py-1.5 text-sm ${tab === k ? 'border-acc bg-acc font-semibold text-ink' : 'border-line'}`}>{t}</button>

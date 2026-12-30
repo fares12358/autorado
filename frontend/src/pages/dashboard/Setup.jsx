@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Toast } from '../../components/ui/Toast.jsx';
 import { useBot } from '../../settings/SettingsContext.jsx';
 import { api } from '../../api/client.js';
 import { Alert, Badge, Button, Card, Input, PasswordInput } from '../../components/ui/index.js';
@@ -63,7 +64,7 @@ function Backup() {
           <b>{ask === 'import' ? 'Replace your settings with this file?' : 'Reset all settings?'}</b>
           <span className="text-mut">{ask === 'import' ? 'Your games, prices and messages are replaced. The bot goes Off for safety.' : 'Games, prices and messages go back to the defaults. The bot goes Off.'}</span>
           <div className="flex gap-2"><Button size="sm" variant="primary" loading={run.loading} onClick={() => run.run()}>{ask === 'import' ? 'Import' : 'Reset'}</Button><Button size="sm" onClick={() => { setAsk(null); setPending(null); }}>Cancel</Button></div>
-          <Alert tone="error">{run.error}</Alert>
+          <Toast tone="error">{run.error}</Toast>
         </div>
       )}
       {msg && <p className="mt-3 text-sm">{msg}</p>}
@@ -100,15 +101,15 @@ export default function Setup() {
             {pendingClaim && <Alert tone="info">Waiting for admin approval to use “{pendingClaim.storeName}”
               {pendingClaim.kind === 'store_taken' ? ' (this store belongs to another account).' : ' (your account already has another store).'} Your new keys wait, encrypted, until it is decided.</Alert>}
             {credentials && <Button variant="danger" size="sm" loading={remove.loading} onClick={() => remove.run()}>Remove my keys</Button>}
-            <Alert tone="error">{remove.error}</Alert>
+            <Toast tone="error">{remove.error}</Toast>
           </div>
         </Card>
         <Card title={credentials ? 'Replace your keys' : 'Add your keys'}>
           <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); save.run(); }} autoComplete="off">
             <Input label="Client ID" required value={clientId} onChange={(e) => setClientId(e.target.value)} autoComplete="off" />
             <PasswordInput label="Client secret" required value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} autoComplete="new-password" hint="Stored encrypted. It is never shown again." />
-            <Alert tone="error">{save.error}</Alert>
-            {result?.outcome === 'saved' && <Alert tone="ok">Saved. Your store is “{result.storeName}”.</Alert>}
+            <Toast tone="error">{save.error}</Toast>
+            {result?.outcome === 'saved' && <Toast tone="ok">Saved. Your store is “{result.storeName}”.</Toast>}
             {result?.outcome === 'pending_approval' && <Alert tone="info">This needs admin approval first. We told the admin; you will see the result here.</Alert>}
             <Button variant="primary" loading={save.loading}>Check and save</Button>
           </form>

@@ -1,4 +1,5 @@
 import { Alert, Card } from '../../components/ui/index.js';
+import { Toast } from '../../components/ui/Toast.jsx';
 import { PageTitle } from '../../components/layout/PageTitle.jsx';
 import { fmtDate, useFetch } from '../../lib/hooks.js';
 
@@ -8,7 +9,7 @@ export default function Limits() {
     <>
       <PageTitle title="Limits (429 and 403 from Eldorado)" />
       <Card>
-        <Alert tone="error">{error}</Alert>
+        <Toast tone="error">{error}</Toast>
         {data && !data.events.length && <p className="text-mut">No events yet. Charts and per-user filters come with the worker in phase 4.</p>}
         {!!data?.events.length && (
           <div className="overflow-x-auto"><table className="w-full text-sm">

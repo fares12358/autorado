@@ -1,4 +1,6 @@
 // Boost bot, Logs tab: every request the bot looked at, with filters like the extension's log.
+import { Toast } from '../../components/ui/Toast.jsx';
+import { Select } from '../../components/ui/Select.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api/client.js';
 import { Alert, Button, Modal } from '../../components/ui/index.js';
@@ -66,13 +68,13 @@ export function BootLog() {
     <div>
       <div className="mb-3 grid gap-3 sm:grid-cols-[1fr_auto_auto_auto]">
         <input type="search" aria-label="Search the log" placeholder="Search buyer, rank, region, reason" value={f.q} onChange={(e) => set({ q: e.target.value })} className={cls} />
-        <select aria-label="Game" className={cls} value={f.game} onChange={(e) => set({ game: e.target.value, cat: '' })}>
+        <Select aria-label="Game" className={cls} value={f.game} onChange={(e) => set({ game: e.target.value, cat: '' })}>
           <option value="">All games</option>{data.games.map((g) => <option key={g.id} value={g.id}>{g.name || bot.S.games[g.id]?.name || `Game ${g.id}`}</option>)}
-        </select>
-        <select aria-label="Category" className={cls} value={f.cat} onChange={(e) => set({ cat: e.target.value })}>
+        </Select>
+        <Select aria-label="Category" className={cls} value={f.cat} onChange={(e) => set({ cat: e.target.value })}>
           <option value="">All categories</option>{data.categories.map((c) => <option key={c}>{c}</option>)}
-        </select>
-        <select aria-label="Time" className={cls} value={f.range} onChange={(e) => set({ range: e.target.value })}>{RANGES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
+        </Select>
+        <Select aria-label="Time" className={cls} value={f.range} onChange={(e) => set({ range: e.target.value })}>{RANGES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</Select>
       </div>
       {f.range === 'custom' && (
         <div className="mb-3 flex flex-wrap gap-3">
@@ -90,7 +92,7 @@ export function BootLog() {
           <Button size="sm" onClick={() => setAsk('reset')}>Reset starting point</Button><Button size="sm" variant="danger" onClick={() => setAsk('clear')}>Clear log</Button>
         </div>
       </div>
-      {note && <div className="mb-3"><Alert tone="ok">{note}</Alert></div>}
+      {note && <div className="mb-3"><Toast tone="ok">{note}</Toast></div>}
       <div className="grid gap-2">
         {!data.total && <div className="rounded-xl border border-dashed border-line p-8 text-center text-mut">Nothing yet. When the bot is on, new requests show up here.</div>}
         {!!data.total && !data.matched && <div className="rounded-xl border border-dashed border-line p-8 text-center text-mut">No entries match these filters. Reset the filters to see everything.</div>}
