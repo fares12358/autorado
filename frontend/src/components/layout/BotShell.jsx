@@ -5,7 +5,7 @@ import { api, errorCode } from '../../api/client.js';
 import toast from 'react-hot-toast';
 import { messageFor } from '../../lib/messages.js';
 import { NavLink, Outlet } from 'react-router-dom';
-import { FiActivity, FiBell, FiGrid, FiHome, FiKey, FiLogOut, FiMenu, FiMessageSquare, FiPlay, FiDownload, FiTag, FiTrendingUp, FiUser, FiX } from 'react-icons/fi';
+import { FiActivity, FiBell, FiGrid, FiHome, FiKey, FiLogOut, FiMenu, FiMessageSquare, FiPlay, FiDownload, FiTag, FiTrendingUp, FiAward, FiUser, FiX } from 'react-icons/fi';
 import { Logo, Badge, Button, Modal, Seg } from '../ui/index.js';
 import { userAuth } from '../../auth/makeAuth.jsx';
 import { useBot } from '../../settings/SettingsContext.jsx';
@@ -54,6 +54,7 @@ export function BotShell() {
     ...(perm.topups ? [{ title: 'Top-ups', items: [{ to: '/dashboard/topups', label: 'My top-ups', icon: FiTag, end: true }, { to: '/dashboard/topups/pricing', label: 'Auto pricing', icon: FiTrendingUp }] }] : []),
     { title: 'General', items: [
       { to: '/dashboard/account', label: 'Account', icon: FiUser },
+      { to: '/dashboard/plan', label: 'Plan', icon: FiAward },
       { to: '/dashboard/alerts', label: 'Alerts', icon: FiBell },
       { to: '/dashboard/activity', label: 'Activity', icon: FiActivity },
       { to: '/dashboard/setup', label: 'Setup', icon: FiKey },

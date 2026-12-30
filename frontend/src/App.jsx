@@ -17,6 +17,7 @@ import ServicePage from './pages/dashboard/ServicePage.jsx';
 import Activity from './pages/dashboard/Activity.jsx';
 import Alerts from './pages/dashboard/Alerts.jsx';
 import Account from './pages/dashboard/Account.jsx';
+import Plan from './pages/dashboard/Plan.jsx';
 import AdminLayout from './pages/admin/AdminLayout.jsx';
 import Overview from './pages/admin/Overview.jsx';
 import Users, { UserPage } from './pages/admin/Users.jsx';
@@ -48,6 +49,7 @@ function DashboardArea() {
           <Route path="activity" element={<Activity />} />
           <Route path="limits" element={<Navigate to="/dashboard/activity?tab=limits" replace />} />
           <Route path="account" element={<Account />} />
+          <Route path="plan" element={<Plan />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Route>
       </Routes>
