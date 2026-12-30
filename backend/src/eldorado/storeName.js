@@ -1,15 +1,52 @@
 // Reads the seller's store name from Eldorado with the user's own client id and secret.
-// Phase 1 keeps this behind an interface: no Eldorado call is made.
-//   off  : refuses (default). The real client arrives in phase 2.
+//   off  : refuses (default).
 //   fake : dev only, store name = "store-<clientId>". A client id starting with "bad" fails like a wrong key.
+//   real : token call, then the store name from the token itself or from GET /api/users/me (see below).
 import { HttpError } from '../lib/http.js';
+import { createEldoradoClient, EldoradoError } from './client.js';
 
-export function createEldorado(cfg) {
+const NAME_CLAIMS = ['username', 'user_name', 'userName', 'preferred_username', 'unique_name', 'sellerName', 'displayName', 'name'];
+
+// The access token is a JWT. Its payload is readable without a key (we do not need to verify it: we just got it from Eldorado).
+export function claimsOf(token) {
+  try {
+    return JSON.parse(Buffer.from(String(token).split('.')[1], 'base64url').toString('utf8'));
+  } catch {
+    return null;
+  }
+}
+const clean = (v) => (typeof v === 'string' && v.trim() && !v.includes('@') ? v.trim() : null);
+export const storeNameFromClaims = (claims) => (claims ? NAME_CLAIMS.map((k) => clean(claims[k])).find(Boolean) || null : null);
+export const storeNameFromProfile = (json) => (json ? ['username', 'userName', 'name'].map((k) => clean(json[k])).find(Boolean) || null : null);
+
+function mapError(e) {
+  if (!(e instanceof EldoradoError)) return e;
+  if (e.kind === 'rejected') return new HttpError(401, 'eldorado_rejected', 'Eldorado did not accept these keys');
+  if (e.kind === 'rate_limit') return new HttpError(429, 'eldorado_busy', 'Eldorado asked us to slow down, try again in a minute');
+  return new HttpError(502, 'eldorado_unreachable', 'Could not reach Eldorado, try again later');
+}
+
+export function createEldorado(cfg, { client } = {}) {
   if (cfg.eldoradoMode === 'fake') {
     return {
       async readStoreName({ clientId }) {
         if (clientId.startsWith('bad')) throw new HttpError(401, 'eldorado_rejected', 'Eldorado rejected these keys');
         return `store-${clientId}`;
+      },
+    };
+  }
+  if (cfg.eldoradoMode === 'real') {
+    const api = client || createEldoradoClient({ base: cfg.eldoradoBase });
+    return {
+      async readStoreName({ clientId, clientSecret }) {
+        try {
+          const { accessToken } = await api.getToken({ clientId, clientSecret });
+          const fromToken = storeNameFromClaims(claimsOf(accessToken));
+          if (fromToken) return fromToken;
+          return storeNameFromProfile(await api.get(accessToken, '/api/users/me'));
+        } catch (e) {
+          throw mapError(e);
+        }
       },
     };
   }

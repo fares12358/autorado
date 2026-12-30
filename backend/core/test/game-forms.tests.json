@@ -1,0 +1,1088 @@
+[
+ {
+  "name": "Valorant ladder: rank I is the lowest",
+  "game": 32,
+  "category": 0,
+  "settings": {
+   "pricing": {
+    "duoPct": 40,
+    "minPrice": 3,
+    "maxPrice": 1000,
+    "roundTo": 0.5,
+    "step": {
+     "Iron I": 4,
+     "Iron II": 4,
+     "Iron III": 4,
+     "Bronze I": 4,
+     "Bronze II": 4,
+     "Bronze III": 4,
+     "Silver I": 4,
+     "Silver II": 4,
+     "Silver III": 4,
+     "Gold I": 4,
+     "Gold II": 4,
+     "Gold III": 4,
+     "Platinum I": 4,
+     "Platinum II": 4,
+     "Platinum III": 4,
+     "Diamond I": 4,
+     "Diamond II": 4,
+     "Diamond III": 4,
+     "Ascendant I": 4,
+     "Ascendant II": 4,
+     "Ascendant III": 4,
+     "Immortal I": 4,
+     "Immortal II": 4,
+     "Immortal III": 4,
+     "Radiant": 4
+    }
+   },
+   "delivery": {
+    "baseHours": 2,
+    "hoursPerUnit": 1,
+    "duoPct": 20,
+    "minHours": 1,
+    "maxHours": 2400
+   }
+  },
+  "fields": {
+   "Current Rank": "Platinum II",
+   "Current RR": "0",
+   "Desired Rank": "Immortal II",
+   "Server": "LATAM",
+   "Completion Method": "Solo"
+  },
+  "expect": {
+   "action": "offer",
+   "price": 36,
+   "hours": 11,
+   "delivery": 12,
+   "units": 9
+  }
+ },
+ {
+  "name": "Valorant RR lowers the first step, server add-on",
+  "game": 32,
+  "category": 0,
+  "settings": {
+   "pricing": {
+    "duoPct": 40,
+    "minPrice": 3,
+    "maxPrice": 1000,
+    "roundTo": 0.5,
+    "step": {
+     "Iron I": 4,
+     "Iron II": 4,
+     "Iron III": 4,
+     "Bronze I": 4,
+     "Bronze II": 4,
+     "Bronze III": 4,
+     "Silver I": 4,
+     "Silver II": 4,
+     "Silver III": 4,
+     "Gold I": 4,
+     "Gold II": 4,
+     "Gold III": 4,
+     "Platinum I": 4,
+     "Platinum II": 4,
+     "Platinum III": 4,
+     "Diamond I": 4,
+     "Diamond II": 4,
+     "Diamond III": 4,
+     "Ascendant I": 4,
+     "Ascendant II": 4,
+     "Ascendant III": 4,
+     "Immortal I": 4,
+     "Immortal II": 4,
+     "Immortal III": 4,
+     "Radiant": 4
+    }
+   },
+   "delivery": {
+    "baseHours": 2,
+    "hoursPerUnit": 1,
+    "duoPct": 20,
+    "minHours": 1,
+    "maxHours": 2400
+   },
+   "extraAdd": {
+    "Server": {
+     "NA": 5
+    }
+   }
+  },
+  "fields": {
+   "Current Rank": "Gold I",
+   "Current RR": "50",
+   "Desired Rank": "Gold III",
+   "Server": "NA",
+   "Completion Method": "Duo"
+  },
+  "expect": {
+   "action": "offer",
+   "price": 13.5,
+   "hours": 4.8,
+   "delivery": 5,
+   "units": 2
+  }
+ },
+ {
+  "name": "Valorant no RR discount from Immortal",
+  "game": 32,
+  "category": 9,
+  "settings": {
+   "pricing": {
+    "duoPct": 40,
+    "minPrice": 3,
+    "maxPrice": 1000,
+    "roundTo": 0.5,
+    "step": {
+     "Iron I": 50,
+     "Iron II": 50,
+     "Iron III": 50,
+     "Bronze I": 50,
+     "Bronze II": 50,
+     "Bronze III": 50,
+     "Silver I": 50,
+     "Silver II": 50,
+     "Silver III": 50,
+     "Gold I": 50,
+     "Gold II": 50,
+     "Gold III": 50,
+     "Platinum I": 50,
+     "Platinum II": 50,
+     "Platinum III": 50,
+     "Diamond I": 50,
+     "Diamond II": 50,
+     "Diamond III": 50,
+     "Ascendant I": 50,
+     "Ascendant II": 50,
+     "Ascendant III": 50,
+     "Immortal I": 50,
+     "Immortal II": 50,
+     "Immortal III": 50,
+     "Radiant": 50
+    }
+   },
+   "delivery": {
+    "baseHours": 2,
+    "hoursPerUnit": 1,
+    "duoPct": 20,
+    "minHours": 1,
+    "maxHours": 2400
+   }
+  },
+  "fields": {
+   "Current Rank": "Immortal III",
+   "Current RR": "300",
+   "Desired Rank": "Radiant",
+   "Server": "EU",
+   "Completion Method": "Solo"
+  },
+  "expect": {
+   "action": "offer",
+   "price": 50,
+   "hours": 3,
+   "delivery": 3,
+   "units": 1
+  }
+ },
+ {
+  "name": "Valorant server filter",
+  "game": 32,
+  "category": 0,
+  "settings": {
+   "pricing": {
+    "duoPct": 40,
+    "minPrice": 3,
+    "maxPrice": 1000,
+    "roundTo": 0.5,
+    "step": {
+     "Iron I": 4,
+     "Iron II": 4,
+     "Iron III": 4,
+     "Bronze I": 4,
+     "Bronze II": 4,
+     "Bronze III": 4,
+     "Silver I": 4,
+     "Silver II": 4,
+     "Silver III": 4,
+     "Gold I": 4,
+     "Gold II": 4,
+     "Gold III": 4,
+     "Platinum I": 4,
+     "Platinum II": 4,
+     "Platinum III": 4,
+     "Diamond I": 4,
+     "Diamond II": 4,
+     "Diamond III": 4,
+     "Ascendant I": 4,
+     "Ascendant II": 4,
+     "Ascendant III": 4,
+     "Immortal I": 4,
+     "Immortal II": 4,
+     "Immortal III": 4,
+     "Radiant": 4
+    }
+   },
+   "delivery": {
+    "baseHours": 2,
+    "hoursPerUnit": 1,
+    "duoPct": 20,
+    "minHours": 1,
+    "maxHours": 2400
+   },
+   "filters": {
+    "extras": {
+     "Server": [
+      "EU"
+     ]
+    }
+   }
+  },
+  "fields": {
+   "Current Rank": "Gold I",
+   "Current RR": "0",
+   "Desired Rank": "Gold III",
+   "Server": "NA",
+   "Completion Method": "Solo"
+  },
+  "expect": {
+   "action": "skip",
+   "reason": "Server \"NA\" is not one you accept"
+  }
+ },
+ {
+  "name": "Valorant Net Wins",
+  "game": 32,
+  "category": 2,
+  "settings": {
+   "pricing": {
+    "duoPct": 40,
+    "minPrice": 3,
+    "maxPrice": 1000,
+    "roundTo": 0.5,
+    "item": {
+     "Platinum III": 3
+    }
+   },
+   "delivery": {
+    "baseHours": 2,
+    "hoursPerUnit": 1,
+    "duoPct": 20,
+    "minHours": 1,
+    "maxHours": 2400
+   }
+  },
+  "fields": {
+   "Current season rank": "Platinum III",
+   "Current RR": "85",
+   "Server": "NA",
+   "Number of games": "1",
+   "Completion Method": "Duo"
+  },
+  "expect": {
+   "action": "offer",
+   "price": 4,
+   "hours": 3.6,
+   "delivery": 5,
+   "units": 1
+  }
+ },
+ {
+  "name": "Valorant Placements, no price for this rank",
+  "game": 32,
+  "category": 1,
+  "settings": {
+   "pricing": {
+    "duoPct": 40,
+    "minPrice": 3,
+    "maxPrice": 1000,
+    "roundTo": 0.5,
+    "item": {
+     "Unranked": ""
+    }
+   },
+   "delivery": {
+    "baseHours": 2,
+    "hoursPerUnit": 1,
+    "duoPct": 20,
+    "minHours": 1,
+    "maxHours": 2400
+   }
+  },
+  "fields": {
+   "Previous season rank": "Unranked",
+   "Server": "EU",
+   "Number of games": "10",
+   "Completion Method": "Solo"
+  },
+  "expect": {
+   "action": "skip",
+   "reason": "no price set for Unranked"
+  }
+ },
+ {
+  "name": "LoL Coaching: hours x price, type add-on",
+  "game": 17,
+  "category": 8,
+  "settings": {
+   "pricing": {
+    "duoPct": 40,
+    "minPrice": 3,
+    "maxPrice": 1000,
+    "roundTo": 0.5,
+    "item": {
+     "Iron IV": 8
+    }
+   },
+   "delivery": {
+    "baseHours": 2,
+    "hoursPerUnit": 1,
+    "duoPct": 20,
+    "minHours": 1,
+    "maxHours": 2400
+   },
+   "extraAdd": {
+    "Select coaching type": {
+     "VOD Review": 2,
+     "Play Together": 3
+    }
+   }
+  },
+  "fields": {
+   "Current Rank": "Iron IV",
+   "Region": "North America",
+   "Select coaching type": "VOD Review, Play Together",
+   "Hours of coaching": "3",
+   "Completion Method": "Solo"
+  },
+  "expect": {
+   "action": "offer",
+   "price": 29,
+   "hours": 5,
+   "delivery": 5,
+   "units": 3
+  }
+ },
+ {
+  "name": "Arc Raiders Power Leveling 1 to 75",
+  "game": 319,
+  "category": 0,
+  "settings": {
+   "pricing": {
+    "duoPct": 40,
+    "minPrice": 3,
+    "maxPrice": 1000,
+    "roundTo": 0.5,
+    "step": {
+     "1": 0.5,
+     "2": 0.5,
+     "3": 0.5,
+     "4": 0.5,
+     "5": 0.5,
+     "6": 0.5,
+     "7": 0.5,
+     "8": 0.5,
+     "9": 0.5,
+     "10": 0.5,
+     "11": 0.5,
+     "12": 0.5,
+     "13": 0.5,
+     "14": 0.5,
+     "15": 0.5,
+     "16": 0.5,
+     "17": 0.5,
+     "18": 0.5,
+     "19": 0.5,
+     "20": 0.5,
+     "21": 0.5,
+     "22": 0.5,
+     "23": 0.5,
+     "24": 0.5,
+     "25": 0.5,
+     "26": 0.5,
+     "27": 0.5,
+     "28": 0.5,
+     "29": 0.5,
+     "30": 0.5,
+     "31": 0.5,
+     "32": 0.5,
+     "33": 0.5,
+     "34": 0.5,
+     "35": 0.5,
+     "36": 0.5,
+     "37": 0.5,
+     "38": 0.5,
+     "39": 0.5,
+     "40": 0.5,
+     "41": 0.5,
+     "42": 0.5,
+     "43": 0.5,
+     "44": 0.5,
+     "45": 0.5,
+     "46": 0.5,
+     "47": 0.5,
+     "48": 0.5,
+     "49": 0.5,
+     "50": 0.5,
+     "51": 0.5,
+     "52": 0.5,
+     "53": 0.5,
+     "54": 0.5,
+     "55": 0.5,
+     "56": 0.5,
+     "57": 0.5,
+     "58": 0.5,
+     "59": 0.5,
+     "60": 0.5,
+     "61": 0.5,
+     "62": 0.5,
+     "63": 0.5,
+     "64": 0.5,
+     "65": 0.5,
+     "66": 0.5,
+     "67": 0.5,
+     "68": 0.5,
+     "69": 0.5,
+     "70": 0.5,
+     "71": 0.5,
+     "72": 0.5,
+     "73": 0.5,
+     "74": 0.5
+    }
+   },
+   "delivery": {
+    "baseHours": 2,
+    "hoursPerUnit": 1,
+    "duoPct": 20,
+    "minHours": 1,
+    "maxHours": 2400
+   }
+  },
+  "fields": {
+   "Current level": "1",
+   "Desired level": "75",
+   "Platform": "PC",
+   "Completion Method": "Solo"
+  },
+  "expect": {
+   "action": "offer",
+   "price": 37,
+   "hours": 76,
+   "delivery": 120,
+   "units": 74
+  }
+ },
+ {
+  "name": "Arc Raiders Raids, real request with a wrong Platform value: highest add-on",
+  "game": 319,
+  "category": 2,
+  "settings": {
+   "pricing": {
+    "duoPct": 40,
+    "minPrice": 3,
+    "maxPrice": 1000,
+    "roundTo": 0.5,
+    "item": {
+     "Stella Montis Raid": 6
+    }
+   },
+   "delivery": {
+    "baseHours": 2,
+    "hoursPerUnit": 1,
+    "duoPct": 20,
+    "minHours": 1,
+    "maxHours": 2400
+   },
+   "extraAdd": {
+    "Platform": {
+     "PC": 0,
+     "PlayStation": 2,
+     "Xbox": 1
+    }
+   }
+  },
+  "fields": {
+   "Select a raid": "Stella Montis Raid",
+   "Number of raid runs": "4",
+   "Platform": "Dam Battlegrounds Raid",
+   "Completion Method": "Duo"
+  },
+  "expect": {
+   "action": "offer",
+   "price": 35.5,
+   "hours": 7.2,
+   "delivery": 8,
+   "units": 4
+  }
+ },
+ {
+  "name": "Arc Raiders Raids, same request, Platform filter on",
+  "game": 319,
+  "category": 2,
+  "settings": {
+   "pricing": {
+    "duoPct": 40,
+    "minPrice": 3,
+    "maxPrice": 1000,
+    "roundTo": 0.5,
+    "item": {
+     "Stella Montis Raid": 6
+    }
+   },
+   "delivery": {
+    "baseHours": 2,
+    "hoursPerUnit": 1,
+    "duoPct": 20,
+    "minHours": 1,
+    "maxHours": 2400
+   },
+   "filters": {
+    "extras": {
+     "Platform": [
+      "PC"
+     ]
+    }
+   }
+  },
+  "fields": {
+   "Select a raid": "Stella Montis Raid",
+   "Number of raid runs": "4",
+   "Platform": "Dam Battlegrounds Raid",
+   "Completion Method": "Duo"
+  },
+  "expect": {
+   "action": "skip",
+   "reason": "Platform \"Dam Battlegrounds Raid\" is not one you accept"
+  }
+ },
+ {
+  "name": "Arc Raiders Workshop, real request with wrong Platform and Completion Method: priced as Duo",
+  "game": 319,
+  "category": 5,
+  "settings": {
+   "pricing": {
+    "duoPct": 40,
+    "minPrice": 3,
+    "maxPrice": 1000,
+    "roundTo": 0.5,
+    "step": {
+     "Gunsmith": {
+      "1": 2,
+      "2": 4,
+      "3": 6,
+      "4": 10
+     }
+    }
+   },
+   "delivery": {
+    "baseHours": 2,
+    "hoursPerUnit": 1,
+    "duoPct": 20,
+    "minHours": 1,
+    "maxHours": 2400
+   }
+  },
+  "fields": {
+   "Select a workshop": "Gunsmith",
+   "Current level": "4",
+   "Desired level": "5",
+   "Completion Method": "Medical Lab",
+   "Platform": "Gunsmith"
+  },
+  "expect": {
+   "action": "offer",
+   "price": 14,
+   "hours": 3.6,
+   "delivery": 5,
+   "units": 1
+  }
+ },
+ {
+  "name": "Arc Raiders Workshop, same request, wrong values set to skip",
+  "game": 319,
+  "category": 5,
+  "settings": {
+   "pricing": {
+    "duoPct": 40,
+    "minPrice": 3,
+    "maxPrice": 1000,
+    "roundTo": 0.5,
+    "step": {
+     "Gunsmith": {
+      "4": 10
+     }
+    }
+   },
+   "delivery": {
+    "baseHours": 2,
+    "hoursPerUnit": 1,
+    "duoPct": 20,
+    "minHours": 1,
+    "maxHours": 2400
+   },
+   "onUnknown": "skip"
+  },
+  "fields": {
+   "Select a workshop": "Gunsmith",
+   "Current level": "4",
+   "Desired level": "5",
+   "Completion Method": "Medical Lab",
+   "Platform": "Gunsmith"
+  },
+  "expect": {
+   "action": "skip",
+   "reason": "Platform \"Gunsmith\" is not a known value"
+  }
+ },
+ {
+  "name": "CoD rank ends at Top 250",
+  "game": 35,
+  "category": 2,
+  "settings": {
+   "pricing": {
+    "duoPct": 40,
+    "minPrice": 3,
+    "maxPrice": 1000,
+    "roundTo": 0.5,
+    "step": {
+     "Bronze I": 5,
+     "Bronze II": 5,
+     "Bronze III": 5,
+     "Silver I": 5,
+     "Silver II": 5,
+     "Silver III": 5,
+     "Gold I": 5,
+     "Gold II": 5,
+     "Gold III": 5,
+     "Platinum I": 5,
+     "Platinum II": 5,
+     "Platinum III": 5,
+     "Diamond I": 5,
+     "Diamond II": 5,
+     "Diamond III": 5,
+     "Crimson I": 5,
+     "Crimson II": 5,
+     "Crimson III": 5,
+     "Iridescent": 5,
+     "Top 250": 5
+    }
+   },
+   "delivery": {
+    "baseHours": 2,
+    "hoursPerUnit": 1,
+    "duoPct": 20,
+    "minHours": 1,
+    "maxHours": 2400
+   }
+  },
+  "fields": {
+   "Current Rank": "Crimson III",
+   "Current SR": "9000",
+   "Game": "Black Ops 7",
+   "Desired Rank": "Top 250",
+   "Desired SR": "12000",
+   "Platform": "Xbox",
+   "Completion Method": "Solo"
+  },
+  "expect": {
+   "action": "offer",
+   "price": 10,
+   "hours": 4,
+   "delivery": 5,
+   "units": 2
+  }
+ },
+ {
+  "name": "CoD Warzone Wins, no game mode given: highest price",
+  "game": 35,
+  "category": 5,
+  "settings": {
+   "pricing": {
+    "duoPct": 40,
+    "minPrice": 3,
+    "maxPrice": 1000,
+    "roundTo": 0.5,
+    "item": {
+     "Battle Royale": 10,
+     "Resurgence": 7,
+     "Plunder": 5
+    }
+   },
+   "delivery": {
+    "baseHours": 2,
+    "hoursPerUnit": 1,
+    "duoPct": 20,
+    "minHours": 1,
+    "maxHours": 2400
+   }
+  },
+  "fields": {
+   "Number of games": "2",
+   "Game": "Warzone",
+   "Platform": "PC",
+   "Completion Method": "Solo"
+  },
+  "expect": {
+   "action": "offer",
+   "price": 20,
+   "hours": 4,
+   "delivery": 5,
+   "units": 2
+  }
+ },
+ {
+  "name": "CoD Prestige starts at 0",
+  "game": 35,
+  "category": 6,
+  "settings": {
+   "pricing": {
+    "duoPct": 40,
+    "minPrice": 3,
+    "maxPrice": 1000,
+    "roundTo": 0.5,
+    "step": {
+     "0": 3,
+     "1": 3,
+     "2": 3,
+     "3": 3,
+     "4": 3,
+     "5": 3,
+     "6": 3,
+     "7": 3,
+     "8": 3,
+     "9": 3
+    }
+   },
+   "delivery": {
+    "baseHours": 2,
+    "hoursPerUnit": 1,
+    "duoPct": 20,
+    "minHours": 1,
+    "maxHours": 2400
+   }
+  },
+  "fields": {
+   "Current level": "0",
+   "Desired level": "2",
+   "Game": "Black Ops 7",
+   "Platform": "PC",
+   "Completion Method": "Solo"
+  },
+  "expect": {
+   "action": "offer",
+   "price": 6,
+   "hours": 4,
+   "delivery": 5,
+   "units": 2
+  }
+ },
+ {
+  "name": "CoD Bot Lobbies has no Completion Method",
+  "game": 35,
+  "category": 4,
+  "settings": {
+   "pricing": {
+    "duoPct": 40,
+    "minPrice": 3,
+    "maxPrice": 1000,
+    "roundTo": 0.5,
+    "item": {
+     "Quantity based": 12,
+     "Time based": 20
+    }
+   },
+   "delivery": {
+    "baseHours": 2,
+    "hoursPerUnit": 1,
+    "duoPct": 20,
+    "minHours": 1,
+    "maxHours": 2400
+   }
+  },
+  "fields": {
+   "Choose lobby type": "Quantity based",
+   "Platform": "PC",
+   "Game": "Black Ops 7",
+   "Request description": "x"
+  },
+  "expect": {
+   "action": "offer",
+   "price": 12,
+   "hours": 3,
+   "delivery": 3,
+   "units": 1
+  }
+ },
+ {
+  "name": "WoW Forever Dungeons: three dungeons, one run",
+  "game": 479,
+  "category": 2,
+  "settings": {
+   "pricing": {
+    "duoPct": 40,
+    "minPrice": 3,
+    "maxPrice": 1000,
+    "roundTo": 0.5,
+    "item": {
+     "Zul'Farrak": 5,
+     "Uldaman": 4,
+     "Krol'dok Stronghold": 7
+    }
+   },
+   "delivery": {
+    "baseHours": 2,
+    "hoursPerUnit": 1,
+    "duoPct": 20,
+    "minHours": 1,
+    "maxHours": 2400
+   },
+   "extraAdd": {
+    "Realm": {
+     "Roleplay - EU": 3
+    }
+   }
+  },
+  "fields": {
+   "Dungeons": "Zul'Farrak, Uldaman, Krol'dok Stronghold",
+   "Number of runs": "1",
+   "Realm": "Roleplay - EU",
+   "Faction": "Horde",
+   "Completion Method": "Duo"
+  },
+  "expect": {
+   "action": "offer",
+   "price": 25.5,
+   "hours": 6,
+   "delivery": 8,
+   "units": 3
+  }
+ },
+ {
+  "name": "WoW Forever Professions: four professions",
+  "game": 479,
+  "category": 5,
+  "settings": {
+   "pricing": {
+    "duoPct": 40,
+    "minPrice": 3,
+    "maxPrice": 1000,
+    "roundTo": 0.5,
+    "band": {
+     "Cooking": {
+      "1-75": 0.05,
+      "75-150": 0.05,
+      "150-225": 0.1,
+      "225-300": 0.1
+     },
+     "Enchanting": {
+      "150-225": 0.2,
+      "225-300": 0.3
+     },
+     "First Aid": {
+      "75-150": 0.05,
+      "150-225": 0.05,
+      "225-300": 0.05
+     },
+     "Skinning": {
+      "225-300": 0.1
+     }
+    }
+   },
+   "delivery": {
+    "baseHours": 2,
+    "hoursPerUnit": 0.05,
+    "duoPct": 20,
+    "minHours": 1,
+    "maxHours": 2400
+   }
+  },
+  "fields": {
+   "Cooking": "10-300",
+   "Enchanting": "196-300",
+   "First Aid": "100-300",
+   "Skinning": "227-300",
+   "Realm": "PvP - EU",
+   "Faction": "Horde",
+   "Completion Method": "Solo"
+  },
+  "expect": {
+   "action": "offer",
+   "price": 67.5,
+   "hours": 35.35,
+   "delivery": 48,
+   "units": 667
+  }
+ },
+ {
+  "name": "WoW Forever PvP Rank 14 is the top",
+  "game": 479,
+  "category": 3,
+  "settings": {
+   "pricing": {
+    "duoPct": 40,
+    "minPrice": 3,
+    "maxPrice": 1000,
+    "roundTo": 0.5,
+    "step": {
+     "1": 6,
+     "2": 6,
+     "3": 6,
+     "4": 6,
+     "5": 6,
+     "6": 6,
+     "7": 6,
+     "8": 6,
+     "9": 6,
+     "10": 6,
+     "11": 6,
+     "12": 6,
+     "13": 6
+    }
+   },
+   "delivery": {
+    "baseHours": 2,
+    "hoursPerUnit": 1,
+    "duoPct": 20,
+    "minHours": 1,
+    "maxHours": 2400
+   }
+  },
+  "fields": {
+   "Current Rank": "12",
+   "Desired Rank": "14",
+   "Realm": "PvP - EU",
+   "Faction": "Horde",
+   "Completion Method": "Solo"
+  },
+  "expect": {
+   "action": "offer",
+   "price": 12,
+   "hours": 4,
+   "delivery": 5,
+   "units": 2
+  }
+ },
+ {
+  "name": "ROB RUN Items services",
+  "game": 515,
+  "category": 2,
+  "settings": {
+   "pricing": {
+    "duoPct": 40,
+    "minPrice": 3,
+    "maxPrice": 1000,
+    "roundTo": 0.5,
+    "item": {
+     "Keys & Tools": 9
+    }
+   },
+   "delivery": {
+    "baseHours": 2,
+    "hoursPerUnit": 1,
+    "duoPct": 20,
+    "minHours": 1,
+    "maxHours": 2400
+   }
+  },
+  "fields": {
+   "Select item type": "Keys & Tools",
+   "Completion Method": "Duo",
+   "Request description": "x"
+  },
+  "expect": {
+   "action": "offer",
+   "price": 12.5,
+   "hours": 3.6,
+   "delivery": 5,
+   "units": 1
+  }
+ },
+ {
+  "name": "ROB RUN Currency farm: fixed price",
+  "game": 515,
+  "category": 0,
+  "settings": {
+   "fixedPrice": 15,
+   "fixedHours": 20
+  },
+  "fields": {
+   "Request description": "x",
+   "Completion Method": "Solo"
+  },
+  "expect": {
+   "action": "offer",
+   "price": 15,
+   "hours": 20,
+   "delivery": 24,
+   "units": 1
+  }
+ },
+ {
+  "name": "Any type can use one fixed price",
+  "game": 319,
+  "category": 2,
+  "settings": {
+   "priceMode": "flat",
+   "fixedPrice": 10,
+   "fixedHours": 24
+  },
+  "fields": {
+   "Select a raid": "Harvester Raid",
+   "Number of raid runs": "20",
+   "Platform": "PC",
+   "Completion Method": "Duo"
+  },
+  "expect": {
+   "action": "offer",
+   "price": 10,
+   "hours": 24,
+   "delivery": 24,
+   "units": 1
+  }
+ },
+ {
+  "name": "WoW retail PvP: rating bands",
+  "game": 0,
+  "category": 6,
+  "settings": {
+   "pricing": {
+    "duoPct": 40,
+    "minPrice": 3,
+    "maxPrice": 1000,
+    "roundTo": 0.5,
+    "band": {
+     "2v2": {
+      "1400-1600": 10,
+      "1600-1800": 15
+     }
+    }
+   },
+   "delivery": {
+    "baseHours": 2,
+    "hoursPerUnit": 1,
+    "duoPct": 20,
+    "minHours": 1,
+    "maxHours": 2400
+   }
+  },
+  "fields": {
+   "Current rating": "1500",
+   "Desired rating": "1700",
+   "Class": "Mage",
+   "Current level": "80",
+   "Realm": "Area 52 - NA",
+   "Faction": "Horde",
+   "Arena": "2v2",
+   "Completion Method": "Solo"
+  },
+  "expect": {
+   "action": "offer",
+   "price": 25,
+   "hours": 4,
+   "delivery": 5,
+   "units": 2
+  }
+ }
+]

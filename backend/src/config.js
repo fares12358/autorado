@@ -22,7 +22,8 @@ export function loadConfig(env = process.env) {
     accessMinutes: int(env.ACCESS_MINUTES, 15),
     refreshDays: int(env.REFRESH_DAYS, 30),
     defaultTrialDays: int(env.DEFAULT_TRIAL_DAYS, 7),
-    eldoradoMode: env.ELDORADO_MODE || 'off', // off | fake (real client comes in phase 2)
+    eldoradoMode: env.ELDORADO_MODE || 'off', // off | fake (dev only) | real
+    eldoradoBase: env.ELDORADO_BASE || 'https://www.eldorado.gg',
     smtp: {
       host: env.SMTP_HOST || 'smtp.gmail.com',
       port: int(env.SMTP_PORT, 465),
