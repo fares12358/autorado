@@ -7,6 +7,11 @@ import DashboardLayout from './pages/dashboard/DashboardLayout.jsx';
 import Home from './pages/dashboard/Home.jsx';
 import Setup from './pages/dashboard/Setup.jsx';
 import UserLimits from './pages/dashboard/Limits.jsx';
+import BoostBot from './pages/dashboard/BoostBot.jsx';
+import BoostGames from './pages/dashboard/BoostGames.jsx';
+import AddGame from './pages/dashboard/AddGame.jsx';
+import Messages from './pages/dashboard/Messages.jsx';
+import ServicePage from './pages/dashboard/ServicePage.jsx';
 import Account from './pages/dashboard/Account.jsx';
 import AdminLayout from './pages/admin/AdminLayout.jsx';
 import Overview from './pages/admin/Overview.jsx';
@@ -24,9 +29,11 @@ function DashboardArea() {
         <Route element={<userAuth.Require><DashboardLayout /></userAuth.Require>}>
           <Route index element={<Home />} />
           <Route path="setup" element={<Setup />} />
-          <Route path="boost" element={<ComingSoon title="Boosting" text="Prices, games and the Off / Dry / Live switch arrive in phases 4 and 5." />} />
-          <Route path="messages" element={<ComingSoon title="Messages" />} />
-          <Route path="items" element={<ComingSoon title="Items" text="Item auto-pricing arrives in phase 8." />} />
+          <Route path="boost" element={<BoostBot />} />
+          <Route path="games" element={<BoostGames />} />
+          <Route path="games/add" element={<AddGame />} />
+          <Route path="games/:g/:c" element={<ServicePage />} />
+          <Route path="messages" element={<Messages />} />
           <Route path="alerts" element={<ComingSoon title="Alerts" text="Telegram and Discord alerts arrive with the worker in phase 4." />} />
           <Route path="limits" element={<UserLimits />} />
           <Route path="account" element={<Account />} />

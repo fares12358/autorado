@@ -8,6 +8,7 @@ export const UNIQUES = {
   refreshTokens: [['hash']],
   otps: [['email', 'purpose']],
   settings: [['key']],
+  userSettings: [['userId']],
 };
 export const TTL = { otps: 'expiresAt', refreshTokens: 'expiresAt' };
 

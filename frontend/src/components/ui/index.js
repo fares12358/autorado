@@ -6,3 +6,4 @@ export { Field, Input, PasswordInput, Toggle } from './Field.jsx';
 export { Logo } from './Logo.jsx';
 export { Modal } from './Modal.jsx';
 export { Spinner } from './Spinner.jsx';
+export { Switch, Seg, SetRow } from './Switch.jsx';

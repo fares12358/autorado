@@ -5,6 +5,8 @@ import { requireRealm } from '../lib/session.js';
 import { publicUser } from './present.js';
 import { credentialStatus, submitCredentials, removeCredentials } from '../services/stores.js';
 import { listLimitEvents } from '../services/limits.js';
+import { describeAll } from '../services/serviceInfo.js';
+import { loadSettings, saveSettings, setMode, markPricesReviewed, addGame, removeGame, catalog } from '../services/botSettings.js';
 
 export function meRouter(ctx) {
   const r = Router();
@@ -32,6 +34,16 @@ export function meRouter(ctx) {
     await removeCredentials(store, req.user);
     res.json(await credentialStatus(store, req.user));
   });
+
+  // Boost settings: the server holds them, the website edits them.
+  r.get('/settings', async (req, res) => res.json(await loadSettings(store, req.user.id)));
+  r.put('/settings', async (req, res) => res.json(await saveSettings(store, req.user.id, req.body.settings)));
+  r.put('/mode', async (req, res) => res.json(await setMode(store, req.user.id, req.body.mode)));
+  r.post('/settings/prices-reviewed', async (req, res) => res.json(await markPricesReviewed(store, req.user.id)));
+  r.get('/services', async (req, res) => res.json({ services: describeAll((await loadSettings(store, req.user.id)).settings) }));
+  r.get('/catalog', (_req, res) => res.json({ games: catalog() }));
+  r.post('/games', async (req, res) => res.json(await addGame(store, req.user.id, req.body)));
+  r.delete('/games/:id', async (req, res) => res.json(await removeGame(store, req.user.id, req.params.id)));
 
   r.get('/limits', async (req, res) => res.json({ events: await listLimitEvents(store, { userId: req.user.id }, 100) }));
   return r;

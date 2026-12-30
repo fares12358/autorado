@@ -70,6 +70,8 @@ Go / no-go: 0 duplicates and 0 wrong prices. Needs from fares: his account, test
 
 ## Phase 5. Website port (the longest)
 
+Status: in progress, done before phase 4 on fares's choice. The full list of pages and controls, with what is done, is in `docs/phase5-ui-inventory.md`.
+
 Goal: every page of the extension has its twin on the site.
 
 Deliverables: inventory of every extension page, control and text; faithful port of Home, Games, per-game settings, Messages, Alerts, Activity, Limits, Setup, Backup (import of the extension export, export back); "Try it" calculator served by the server code; English and Arabic with full RTL; phone layout.
