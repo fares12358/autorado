@@ -1,6 +1,7 @@
 // The scheduler: every second it looks for users whose bot is Live and runs one cycle for each one that is due.
 // Nothing runs unless the server was started with WORKER=on and ELDORADO_MODE=real, and the admin kill switch is on.
 import { createBoostWorker } from './boost.js';
+import { createItemsService } from '../items/service.js';
 
 export const KILL_KEY = 'worker';
 export async function getKillSwitch(store) {
@@ -15,6 +16,7 @@ export async function setKillSwitch(store, enabled) {
 
 export function startWorker(ctx, deps, { tickMs = 1000, now = () => Date.now() } = {}) {
   const boost = createBoostWorker(ctx, { now, ...deps });
+  const items = ctx.items || (ctx.items = createItemsService(ctx, { now, fetchImpl: deps.fetchImpl }));
   const { store } = ctx;
   const nextAt = new Map(); // userId -> time of the next cycle
   const running = new Set();
@@ -42,6 +44,7 @@ export function startWorker(ctx, deps, { tickMs = 1000, now = () => Date.now() }
     if (!(await getKillSwitch(store)).enabled) { status.active = 0; return; }
     const live = (await store.find('userSettings', {}, { limit: 100000 })).filter((r) => r.value?.mode === 'live').map((r) => r.userId);
     const open = (await store.find('botState', {}, { limit: 100000 })).filter((r) => r.runId).map((r) => r.userId); // close finished runs
+    await items.runDue();
     const ids = [...new Set([...live, ...open])];
     status.active = live.length;
     for (const id of ids) {

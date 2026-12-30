@@ -1,0 +1,171 @@
+// Items and top-ups auto-pricing for one account at a time. The decisions and every Eldorado call are the extension's own code
+// (core/src/items-engine.js and items-bg.js). This file only gives that code what a browser used to give it:
+//   - a storage (one document per account in collection itemData, instead of chrome.storage),
+//   - the account's Eldorado keys (decrypted only here, never returned),
+//   - the admin's permissions, and a clock / fetch that tests can replace.
+import { decryptJson } from '../lib/secrets.js';
+import { bad, forbidden, HttpError } from '../lib/http.js';
+import { accessState } from '../services/defaults.js';
+import { gameAllowed, sectionAllowed } from '../services/permissions.js';
+import { notifyText } from '../services/alerts.js';
+import { loadItemsCode } from './load.js';
+
+export const KINDS = ['items', 'topups'];
+const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+// The code keeps top-up data under topupX names (itemX -> topupX). "creds" and the call spacing keep their names.
+const KEY = { items: (k) => k, topups: (k) => (/^item/.test(k) && k !== 'itemLastCall' ? k.replace(/^items?/, 'topup') : k) };
+const NAMES = ['Pricing', 'Cache', 'Runtime', 'Log', 'Halt', 'Backoff', 'Read', 'Reading', 'Running', 'ReadRest', 'LastCycle', 'PriceLog', 'PubRest', 'Keys'];
+
+export function createItemsService(ctx, { fetchImpl, fetchGiven = !!fetchImpl, now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  const { store, ring } = ctx;
+  const { E, B } = loadItemsCode();
+  const doFetch = fetchImpl || ((...a) => fetch(...a));
+  const runtimes = new Map(); // userId -> { data, shared, bots, saving }
+
+  async function rt(userId) {
+    let r = runtimes.get(userId);
+    if (r) return r;
+    const row = await store.findOne('itemData', { userId });
+    r = { data: clone(row?.data) || {}, shared: {}, bots: {}, saving: Promise.resolve(), hasRow: !!row };
+    runtimes.set(userId, r);
+    return r;
+  }
+  const persist = (userId, r) => {
+    r.saving = r.saving.then(async () => {
+      if (r.hasRow) await store.update('itemData', { userId }, { data: r.data });
+      else { await store.insert('itemData', { userId, data: r.data }); r.hasRow = true; }
+    }).catch((e) => console.error('[items] save failed:', e?.message));
+    return r.saving;
+  };
+
+  async function creds(userId) {
+    const row = await store.findOne('credentials', { userId });
+    if (!row || row.status !== 'ok') return {};
+    return decryptJson(ring, row.enc);
+  }
+  // Why this account may not run the bot, or null.
+  async function lockReason(userId, kind) {
+    const user = await store.findOne('users', { id: userId });
+    if (!user || user.status !== 'active') return 'the account is not active';
+    if (accessState(user) === 'expired') return 'the access (trial or subscription) ended';
+    if (!sectionAllowed(user, kind)) return `${kind === 'items' ? 'Item' : 'Top-up'} auto pricing is not allowed for this account`;
+    const c = await store.findOne('credentials', { userId });
+    if (!c || c.status !== 'ok') return 'there are no working Eldorado keys';
+    return null;
+  }
+
+  async function bot(userId, kind) {
+    // Nothing may reach the real Eldorado unless the server was started for it (ELDORADO_MODE=real). Tests give their own fake fetch.
+    if (!fetchGiven && ctx.cfg.eldoradoMode !== 'real') throw new HttpError(503, 'eldorado_off', 'Eldorado calls are switched off on this server');
+    const r = await rt(userId);
+    if (r.bots[kind]) return r.bots[kind];
+    const k = KEY[kind];
+    const storage = {
+      get: async (keys) => {
+        const out = {};
+        for (const key of Array.isArray(keys) ? keys : [keys]) {
+          if (key === 'creds') out.creds = await creds(userId);
+          else if (key in r.data) out[key] = clone(r.data[key]);
+        }
+        return out;
+      },
+      set: async (obj) => { for (const [key, v] of Object.entries(obj)) r.data[key] = clone(v); await persist(userId, r); },
+    };
+    r.bots[kind] = B.make({
+      kind, storage, shared: r.shared, fetch: doFetch, now, sleep,
+      getSettings: async () => { const why = await lockReason(userId, kind); return why ? { lockedReason: why, lockedMessage: why } : {}; },
+      allowed: async (type) => { const u = await store.findOne('users', { id: userId }); return !!u && (type === 'items' || type === 'topups') && sectionAllowed(u, type); },
+      gameAllowed: async () => { const u = await store.findOne('users', { id: userId }); return (id) => !!u && gameAllowed(u, id); },
+      onRun: (run) => { r.data.itemRuns = [{ ...run, kind }, ...(r.data.itemRuns || [])].slice(0, 100); persist(userId, r); },
+      notify: (title, text) => { notifyText(ctx, userId, `${title}: ${text}`).catch(() => {}); },
+    });
+    r.bots[kind].key = k;
+    return r.bots[kind];
+  }
+
+  const get = async (userId, kind, name) => (await rt(userId)).data[KEY[kind](name)];
+
+  // ---- what the website shows ----
+  async function view(userId, kind) {
+    const d = (await rt(userId)).data, k = KEY[kind];
+    const cfg = E.mergeConfig(d[k('itemPricing')]);
+    const cache = d[k('itemsCache')] || null;
+    const lock = await lockReason(userId, kind);
+    const t = now();
+    const alive = (b) => (b && b.until > t ? b : null);
+    return {
+      config: cfg, items: cache ? cache.items : [], listedAt: cache ? cache.at : null,
+      runtime: d[k('itemRuntime')] || {}, log: (d[k('itemLog')] || []).slice(0, 100),
+      status: {
+        locked: lock, read: d[k('itemRead')] || null, reading: !!d[k('itemReading')], running: !!d[k('itemRunning')],
+        halt: d[k('itemHalt')] || null, backoff: alive(d[k('itemBackoff')]), readRest: alive(d[k('itemReadRest')]), lastCycle: d[k('itemLastCycle')] || null,
+        priceRest: Object.fromEntries(Object.entries((d[k('itemPriceLog')] || {}).rest || {}).filter(([, v]) => v.until > t).map(([id, v]) => [id, v.until])),
+      },
+    };
+  }
+
+  // Save from the page. The mode is never changed here (its own call), and unknown fields are dropped by mergeConfig.
+  async function saveConfig(userId, kind, incoming) {
+    if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) throw bad('invalid_settings');
+    if (JSON.stringify(incoming).length > 400_000) throw bad('settings_too_big');
+    const r = await rt(userId), k = KEY[kind];
+    const cur = E.mergeConfig(r.data[k('itemPricing')]);
+    const next = E.mergeConfig({ ...incoming, mode: cur.mode });
+    r.data[k('itemPricing')] = next;
+    await persist(userId, r);
+    return next;
+  }
+
+  async function setMode(userId, kind, mode) {
+    if (!['off', 'live'].includes(mode)) throw bad('invalid_mode');
+    if (mode === 'live') {
+      const why = await lockReason(userId, kind);
+      if (why) throw forbidden(why.includes('not allowed') ? 'section_not_allowed' : 'access_expired');
+    }
+    const r = await rt(userId), k = KEY[kind];
+    const cfg = E.mergeConfig(r.data[k('itemPricing')]);
+    cfg.mode = mode;
+    r.data[k('itemPricing')] = cfg;
+    if (mode === 'live') delete r.data[k('itemHalt')];
+    await persist(userId, r);
+    return cfg;
+  }
+
+  async function refresh(userId, kind) { return (await bot(userId, kind)).handle({ type: `${kind}:list` }); }
+  async function op(userId, kind, what, ids) {
+    if (!['pause', 'resume', 'delete'].includes(what)) throw bad('invalid_action');
+    return (await bot(userId, kind)).handle({ type: `${kind}:op`, kind: what, ids: (ids || []).map(String).slice(0, 100) });
+  }
+  async function clearLog(userId, kind) { const r = await rt(userId); delete r.data[KEY[kind]('itemLog')]; await persist(userId, r); }
+
+  // ---- the scheduler calls this ----
+  const nextAt = new Map(); // `${userId}:${kind}` -> time
+  async function haltFor(userId, kind, why) {
+    const r = await rt(userId), k = KEY[kind];
+    const cfg = E.mergeConfig(r.data[k('itemPricing')]);
+    cfg.mode = 'off';
+    r.data[k('itemPricing')] = cfg;
+    r.data[k('itemHalt')] = { at: now(), why: String(why).slice(0, 400) };
+    await persist(userId, r);
+    notifyText(ctx, userId, `Autorado: ${kind === 'items' ? 'item' : 'top-up'} pricing was switched Off. Reason: ${why}.`).catch(() => {});
+  }
+  async function runDue() {
+    const rows = await store.find('itemData', {}, { limit: 100000 });
+    for (const row of rows) {
+      for (const kind of KINDS) {
+        const cfgRaw = row.data?.[KEY[kind]('itemPricing')];
+        if (!cfgRaw || cfgRaw.mode !== 'live') continue;
+        const id = `${row.userId}:${kind}`;
+        if (now() < (nextAt.get(id) || 0)) continue;
+        const cfg = E.mergeConfig(cfgRaw);
+        nextAt.set(id, now() + cfg.runSeconds * 1000);
+        const why = await lockReason(row.userId, kind);
+        if (why) { await haltFor(row.userId, kind, why); continue; }
+        // not awaited: a slow account never holds up the others (each account's own calls are queued by the engine)
+        bot(row.userId, kind).then((b) => b.cycle(false)).catch((e) => console.error('[items] cycle failed:', e?.message));
+      }
+    }
+  }
+
+  return { view, saveConfig, setMode, refresh, op, clearLog, runDue, bot, get, E, NAMES };
+}

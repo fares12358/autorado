@@ -135,3 +135,11 @@ Turn it on (local, on your own account first):
 4. Watch Boost bot, Logs and Activity.
 
 Not tested against the real Eldorado by this build: everything above was tested with a fake Eldorado and a fake TalkJS. The offer and chat calls use the same endpoints you already tested with the scripts. The picture send (TalkJS `uploadImage`) was never tested live.
+
+## Item and top-up auto pricing
+
+The server runs the extension's own pricing engine (`backend/core/src/items-engine.js` and `items-bg.js`, copied unchanged and checked by `test/core.test.js`).
+Each account has one `itemData` document that plays the role of the extension's storage. Pages: **My items** and **My top-ups** (Auto pricing, Settings, Logs tabs).
+Routes: `/api/me/pricing/:kind` (`items` or `topups`): GET, PUT `/config`, PUT `/mode`, POST `/refresh`, POST `/op`, DELETE `/log`.
+It needs the admin permission `items` or `topups` and valid access. It runs only with `WORKER=on` and `ELDORADO_MODE=real`, and the admin kill switch also stops it.
+Tests use a fake Eldorado; nothing real is called.

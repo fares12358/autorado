@@ -2,7 +2,7 @@
 // top bar (brand, mode switch), black side menu in groups, Save bar at the bottom while there are unsaved changes.
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { FiActivity, FiBell, FiGrid, FiHome, FiKey, FiLogOut, FiMenu, FiMessageSquare, FiPlay, FiUser, FiX } from 'react-icons/fi';
+import { FiActivity, FiBell, FiGrid, FiHome, FiKey, FiLogOut, FiMenu, FiMessageSquare, FiPlay, FiTag, FiUser, FiX } from 'react-icons/fi';
 import { Logo, Badge, Button, Modal, Seg } from '../ui/index.js';
 import { userAuth } from '../../auth/makeAuth.jsx';
 import { useBot } from '../../settings/SettingsContext.jsx';
@@ -15,6 +15,7 @@ export function BotShell() {
   const [open, setOpen] = useState(false);
   const [askLive, setAskLive] = useState(false);
   const a = account.access;
+  const perm = account.permissions || {};
   const needPrices = bot.services.filter((d) => priceState(d, bot.S).tone === 'need' && bot.S.games[d.g].active !== false).length;
 
   const groups = [
@@ -24,6 +25,8 @@ export function BotShell() {
       { to: '/dashboard/games', label: 'Boost games', icon: FiGrid, badge: needPrices },
       { to: '/dashboard/messages', label: 'Messages', icon: FiMessageSquare },
     ] },
+    ...(perm.items ? [{ title: 'Items', items: [{ to: '/dashboard/items', label: 'My items', icon: FiTag }] }] : []),
+    ...(perm.topups ? [{ title: 'Top-ups', items: [{ to: '/dashboard/topups', label: 'My top-ups', icon: FiTag }] }] : []),
     { title: 'General', items: [
       { to: '/dashboard/account', label: 'Account', icon: FiUser },
       { to: '/dashboard/alerts', label: 'Alerts', icon: FiBell },

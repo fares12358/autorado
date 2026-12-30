@@ -1,12 +1,14 @@
 // /api/me : the signed-in user's own account, Setup (Eldorado keys) and Limits.
 import { Router } from 'express';
-import { bad, notFound, password, str } from '../lib/http.js';
+import { bad, forbidden, notFound, password, str } from '../lib/http.js';
 import { requireRealm, revokeAll, startSession } from '../lib/session.js';
 import { changePassword } from '../services/accounts.js';
 import { publicUser } from './present.js';
 import { credentialStatus, submitCredentials, removeCredentials } from '../services/stores.js';
 import { listLimitEvents } from '../services/limits.js';
 import R from '../../core/src/rules.js';
+import { createItemsService, KINDS } from '../items/service.js';
+import { sectionAllowed } from '../services/permissions.js';
 import { botStatus, clearActivity, clearLogs, listActivity, listLogs, resetStart } from '../services/activity.js';
 import { alertStatus, saveTelegram, saveDiscord, testTelegram, testDiscord } from '../services/alerts.js';
 import { listImages, readImage, removeImage, saveImage } from '../services/chatImages.js';
@@ -92,6 +94,20 @@ export function meRouter(ctx) {
     await startSession(ctx, res, 'user', req.user.id); // this one stays signed in
     res.json({ ok: true });
   });
+
+  // ---- items and top-ups auto pricing (the engine is the extension's own code, see src/items/) ----
+  const items = new Proxy({}, { get: (_t, name) => (...a) => (ctx.items || (ctx.items = createItemsService(ctx)))[name](...a) }); // made on first use (tests put their own in ctx.items)
+  const kindOf = (req) => {
+    if (!KINDS.includes(req.params.kind)) throw notFound();
+    if (!sectionAllowed(req.user, req.params.kind)) throw forbidden('section_not_allowed');
+    return req.params.kind;
+  };
+  r.get('/pricing/:kind', async (req, res) => res.json(await items.view(req.user.id, kindOf(req))));
+  r.put('/pricing/:kind/config', async (req, res) => { const k = kindOf(req); await items.saveConfig(req.user.id, k, req.body.config); res.json(await items.view(req.user.id, k)); });
+  r.put('/pricing/:kind/mode', async (req, res) => { const k = kindOf(req); await items.setMode(req.user.id, k, req.body.mode); res.json(await items.view(req.user.id, k)); });
+  r.post('/pricing/:kind/refresh', async (req, res) => { const k = kindOf(req); const out = await items.refresh(req.user.id, k); res.json({ result: out, ...(await items.view(req.user.id, k)) }); });
+  r.post('/pricing/:kind/op', async (req, res) => { const k = kindOf(req); const out = await items.op(req.user.id, k, req.body.action, req.body.ids); res.json({ result: out, ...(await items.view(req.user.id, k)) }); });
+  r.delete('/pricing/:kind/log', async (req, res) => { const k = kindOf(req); await items.clearLog(req.user.id, k); res.json(await items.view(req.user.id, k)); });
 
   r.get('/bot-status', async (req, res) => res.json({ mode: (await loadSettings(store, req.user.id)).settings.mode, ...(await botStatus(store, req.user.id)) }));
 
