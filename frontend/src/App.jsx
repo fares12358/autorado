@@ -19,7 +19,7 @@ import Alerts from './pages/dashboard/Alerts.jsx';
 import Account from './pages/dashboard/Account.jsx';
 import AdminLayout from './pages/admin/AdminLayout.jsx';
 import Overview from './pages/admin/Overview.jsx';
-import Users from './pages/admin/Users.jsx';
+import Users, { UserPage } from './pages/admin/Users.jsx';
 import Approvals from './pages/admin/Approvals.jsx';
 import Defaults from './pages/admin/Defaults.jsx';
 import AdminLimits from './pages/admin/Limits.jsx';
@@ -62,6 +62,8 @@ function AdminArea() {
         <Route element={<adminAuth.Require><AdminLayout /></adminAuth.Require>}>
           <Route index element={<Overview />} />
           <Route path="users" element={<Users />} />
+          <Route path="users/new" element={<UserPage />} />
+          <Route path="users/:id" element={<UserPage />} />
           <Route path="bots" element={<Bots />} />
           <Route path="approvals" element={<Approvals />} />
           <Route path="defaults" element={<Defaults />} />
