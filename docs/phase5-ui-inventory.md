@@ -22,13 +22,13 @@ Slice = the pull request that brings it. "Server" = the setting is stored per us
 | Page (extension route) | Website route | Slice | State |
 |---|---|---|---|
 | Home `#home` | `/dashboard` | S1 | [x] mode card, to-do list, plan, store. [ ] requests today, why skipped, latest requests, latest price changes (need the worker) |
-| Boost bot `#boost` | `/dashboard/boost` | S1 | [x] status cells, How the bot runs (all 8 fields). [ ] Logs tab (S4 Activity) |
+| Boost bot `#boost` | `/dashboard/boost` | S1, S4 | [x] status cells, How the bot runs (all 8 fields), Logs tab (search, game, category, time range, status chips, pager, Refresh, Reset starting point, Clear log, Reset filters) |
 | Boost games `#games` | `/dashboard/games` | S1 | [x] search, All/On/Off filter, game cards, per-type switch, state tag, price range, Edit, remove game |
 | Add a game `#add` | `/dashboard/games/add` | S1 | [x] search, filter, Add, "My game is not here". [ ] "Find games from my account" (needs Eldorado call, S3) |
 | Price page of one request type `#g-<game>-<cat>-price` | `/dashboard/games/:g/:c` | S2 | [x] see section C |
 | Messages `#messages` | `/dashboard/messages` | S1 | [x] offer message, chat message, word buttons, live preview, chat delay, main chat image (S3). [ ] chat limit box (needs the worker) |
 | Alerts `#alerts` | `/dashboard/alerts` | S3 | [x] Telegram (chat id, Open bot, Save, Test, Remove), Discord (webhook, Save, Test, Remove; link stored encrypted, shown masked). Desktop notification: not on a website |
-| Activity `#activity`, Boost logs `#boost-logs` | `/dashboard/limits` now | S4 | [ ] log list, search, game, category, time range, status chips, pager, Refresh, Reset starting point, Clear log; Limits tab (done as page) |
+| Activity `#activity`, Boost logs `#boost-logs` | `/dashboard/activity`, `/dashboard/boost?tab=logs` | S4 | [x] Runs and errors (status cells, search, kind, time, pager, Clear), 429/403 from Eldorado listed as errors, Limits tab. Items and top-ups rows come with phases 8 and 9. The worker (phase 4) fills the log. |
 | Account `#account` | `/dashboard/account` | S5 | [x] profile, subscription (basic). [ ] permissions list, change password |
 | Setup `#setup` | `/dashboard/setup` | S5 | [x] client id + secret, Test, Clear. [ ] Eldorado chat limit (measured), Backup (Export / Import / Reset), Updates (not needed) |
 | My items, Auto pricing, Import items | — | phases 8, 9 | permission-gated |
@@ -54,7 +54,7 @@ The server describes every request type for the website (`GET /api/me/services`,
 1. **S1 (this PR)**: server settings store and API, shell, Home, Boost bot, Boost games, Add game, Messages. Includes the store name fix from `/api/users/me`.
 2. **S2**: price page of a request type, with Test a request.
 3. **S3 (done)**: Alerts (Telegram, Discord), chat images. "Find games from my account" moves to phase 4 (it needs the worker's Eldorado calls).
-4. **S4**: Activity and logs (needs the log store; filled by the worker in phase 4).
+4. **S4 (done)**: Activity and boost log (log store and reading side; the worker fills it in phase 4: `appendLog`, `appendRun`, `appendError`).
 5. **S5**: Account, Setup extras, Backup (import an extension export, export back), Arabic + English with right-to-left.
 6. **S6**: admin area pieces, polish, phone pass.
 Items, top-ups and the importer come with phases 8 and 9.

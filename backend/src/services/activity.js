@@ -1,0 +1,85 @@
+// The boost log (every request the bot looked at) and the Activity page (runs and errors).
+// The worker (phase 4) calls appendLog / appendRun / appendError; the website only reads, filters and clears.
+const KEEP = { bootLogs: 500, botRuns: 200, botErrors: 200 };
+const DAY = 86_400_000;
+
+async function trim(store, coll, userId) {
+  const old = await store.find(coll, { userId }, { sort: { ts: -1 }, skip: KEEP[coll], limit: 100000 });
+  if (old.length) await store.delete(coll, { id: { $in: old.map((o) => o.id) } });
+}
+async function add(store, coll, userId, entry) {
+  const row = await store.insert(coll, { ...entry, userId, ts: entry.ts || Date.now() });
+  await trim(store, coll, userId);
+  return row;
+}
+
+export const appendLog = (store, userId, entry) => add(store, 'bootLogs', userId, entry);
+export const appendRun = (store, userId, run) => add(store, 'botRuns', userId, run); // { start, end, mode, checks, offers, skipped, errors }
+export const appendError = (store, userId, e) => add(store, 'botErrors', userId, e); // { kind, status, method, endpoint, detail, text }
+
+const state = async (store, userId) => (await store.findOne('botState', { userId })) || null;
+async function setState(store, userId, patch) {
+  const s = await state(store, userId);
+  if (s) await store.update('botState', { id: s.id }, patch); else await store.insert('botState', { userId, ...patch });
+}
+
+// ---- boost log ----
+export const statusOf = (l) => (l.kind === 'request' ? (l.action === 'offer' ? 'offer' : 'skip') : l.kind === 'error' ? 'error' : 'other');
+const haystack = (l) => [l.buyer, l.category, l.gameName, l.game, l.outcome, l.text, l.message, (l.reasons || []).join(' '), Object.values(l.fields || {}).join(' '), l.price, l.delivery].join(' ').toLowerCase();
+const RANGE = { '1h': 3_600_000, '24h': DAY, '7d': 7 * DAY };
+
+export async function listLogs(store, userId, q = {}) {
+  const all = await store.find('bootLogs', { userId }, { sort: { ts: -1 } });
+  const now = Date.now();
+  const from = q.range === 'custom' ? (Number(q.from) || -Infinity) : RANGE[q.range] ? now - RANGE[q.range] : -Infinity;
+  const to = q.range === 'custom' ? (Number(q.to) || Infinity) : Infinity;
+  const text = String(q.q || '').trim().toLowerCase();
+  const base = (l) => (!q.game || String(l.game ?? '') === String(q.game)) && (!q.cat || (l.category || '') === q.cat) && l.ts >= from && l.ts <= to && (!text || haystack(l).includes(text));
+  const baseRows = all.filter(base);
+  const wanted = new Set(String(q.status || 'offer,skip,error,other').split(','));
+  const rows = baseRows.filter((l) => wanted.has(statusOf(l)));
+  const counts = { offer: 0, skip: 0, error: 0, other: 0 };
+  baseRows.forEach((l) => { counts[statusOf(l)] += 1; });
+  const size = [10, 25, 50, 100].includes(Number(q.size)) ? Number(q.size) : 25;
+  const page = Math.max(1, Number(q.page) || 1);
+  const games = [...new Map(all.filter((l) => l.game != null && l.game !== '').map((l) => [String(l.game), l.gameName || ''])).entries()].map(([id, name]) => ({ id, name }));
+  const categories = [...new Set(all.filter((l) => l.category && (!q.game || String(l.game) === String(q.game))).map((l) => l.category))];
+  return { total: all.length, matched: rows.length, counts, games, categories, page, size, entries: rows.slice((page - 1) * size, page * size) };
+}
+export const clearLogs = (store, userId) => store.delete('bootLogs', { userId });
+// "Reset starting point": the bot forgets which requests it has seen (the worker reads this).
+export const resetStart = (store, userId) => setState(store, userId, { seen: [], seenResetAt: Date.now() });
+
+// ---- Activity page: runs and errors (rate limits and blocks from Eldorado are errors too) ----
+const LIMIT_KIND = { 429: 'rate-limit', 403: 'forbidden' };
+export async function listActivity(store, userId, q = {}) {
+  const st = await state(store, userId);
+  const since = (st && st.activityClearedAt) || 0;
+  const [runs, errs, limits] = await Promise.all([
+    store.find('botRuns', { userId }, { sort: { ts: -1 } }),
+    store.find('botErrors', { userId }, { sort: { ts: -1 } }),
+    store.find('limitEvents', { userId }, { sort: { at: -1 }, limit: 200 }),
+  ]);
+  const rows = [
+    ...runs.map((r) => ({ type: 'run', ts: r.end || r.ts, from: r.start, mode: r.mode, checks: r.checks || 0, offers: r.offers || 0, skipped: r.skipped || 0, errors: r.errors || 0 })),
+    ...errs.map((e) => ({ type: 'error', ts: e.ts, kind: e.kind, status: e.status || null, method: e.method || '', endpoint: e.endpoint || '', text: e.text || '', detail: e.detail || '' })),
+    ...limits.map((e) => ({ type: 'error', ts: new Date(e.at).getTime(), kind: LIMIT_KIND[e.status] || 'http', status: e.status, endpoint: e.endpoint, section: e.section, text: e.waitedS ? `Waited ${e.waitedS} s` : '' })),
+  ].filter((x) => x.ts > since).sort((a, b) => b.ts - a.ts);
+
+  const now = Date.now();
+  const lo = RANGE[q.range] ? now - RANGE[q.range] : -Infinity;
+  const text = String(q.q || '').trim().toLowerCase();
+  const inRange = (x) => x.ts >= lo && (!text || JSON.stringify(x).toLowerCase().includes(text));
+  const base = rows.filter(inRange);
+  const list = base.filter((x) => !q.type || q.type === 'all' || x.type === q.type);
+  const size = [10, 25, 50, 100].includes(Number(q.size)) ? Number(q.size) : 25;
+  const page = Math.max(1, Number(q.page) || 1);
+  const day = rows.filter((x) => x.ts >= now - DAY);
+  return {
+    counts: { all: base.length, run: base.filter((x) => x.type === 'run').length, error: base.filter((x) => x.type === 'error').length },
+    last24h: { runs: day.filter((x) => x.type === 'run').length, errors: day.filter((x) => x.type === 'error').length },
+    total: all(rows), matched: list.length, page, size, entries: list.slice((page - 1) * size, page * size),
+  };
+}
+const all = (rows) => rows.length;
+export const clearActivity = (store, userId) => setState(store, userId, { activityClearedAt: Date.now() });

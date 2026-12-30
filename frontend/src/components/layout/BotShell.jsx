@@ -27,7 +27,7 @@ export function BotShell() {
     { title: 'General', items: [
       { to: '/dashboard/account', label: 'Account', icon: FiUser },
       { to: '/dashboard/alerts', label: 'Alerts', icon: FiBell },
-      { to: '/dashboard/limits', label: 'Activity', icon: FiActivity },
+      { to: '/dashboard/activity', label: 'Activity', icon: FiActivity },
       { to: '/dashboard/setup', label: 'Setup', icon: FiKey },
     ] },
   ];
