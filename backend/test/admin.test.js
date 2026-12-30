@@ -104,3 +104,14 @@ test('the boost engine kill switch', async () => {
   assert.equal((await c.put('/api/admin/worker', { enabled: 'no' })).status, 400);
   assert.equal((await c.put('/api/admin/worker', { enabled: true })).body.enabled, true);
 });
+
+test('admin can add a user by hand, who can sign in at once', async () => {
+  const { c } = await seedAdmin(app, { email: 'adder@example.com', roleName: 'Adder' });
+  const r = await c.post('/api/admin/users', { email: 'hand@example.com', password: 'handpass123', permissions: { boost: true, items: false, topups: false, importer: false, games: ['17'] } });
+  assert.equal(r.status, 201);
+  assert.equal(r.body.user.email, 'hand@example.com');
+  assert.equal((await c.post('/api/admin/users', { email: 'hand@example.com', password: 'handpass123' })).status, 409);
+  assert.equal((await c.post('/api/admin/users', { email: 'bad', password: 'x' })).status, 400);
+  const u = app.client();
+  assert.equal((await u.post('/api/auth/login', { email: 'hand@example.com', password: 'handpass123' })).status, 200);
+});

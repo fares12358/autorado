@@ -96,6 +96,22 @@ export function adminRouter(ctx) {
     const rows = (await store.find('users', {}, { sort: { createdAt: -1 }, limit: 500 })).filter((u) => !q || u.email.includes(q));
     res.json({ users: rows.map(adminUserRow) });
   });
+  // Admin adds an account by hand: active at once (no email code), with the given permissions and dates.
+  r.post('/users', ...need('users.write'), async (req, res) => {
+    const b = req.body;
+    const d = await getDefaults(store, cfg);
+    const mail = email(b.email);
+    if (await store.findOne('users', { email: mail })) throw conflict('user_exists');
+    const user = await store.insert('users', {
+      email: mail, passwordHash: await bcrypt.hash(password(b.password), cfg.bcryptRounds), language: ['ar', 'en'].includes(b.language) ? b.language : 'en',
+      status: 'active', verifiedAt: new Date(), createdAt: new Date(),
+      permissions: b.permissions !== undefined ? permissions(b.permissions) : structuredClone(d.permissions),
+      trialEndsAt: b.trialEndsAt !== undefined ? date(b.trialEndsAt) : new Date(Date.now() + d.trialDays * 86400000),
+      subscriptionEndsAt: b.subscriptionEndsAt !== undefined ? date(b.subscriptionEndsAt) : null,
+    });
+    await audit(req, 'user.create', user.id);
+    res.status(201).json({ user: adminUserRow(user) });
+  });
   r.get('/users/:id', ...need('users.read'), async (req, res) => {
     const u = await store.findOne('users', { id: req.params.id });
     if (!u) throw notFound();
