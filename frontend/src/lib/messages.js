@@ -18,6 +18,7 @@ const TEXT = {
   invalid_settings: 'These settings cannot be saved.',
   settings_too_big: 'The settings are too big to save.',
   invalid_mode: 'That mode does not exist.',
+  invalid_test: 'This test request cannot be worked out.',
   invalid_game: 'That game could not be added.',
   network_error: 'Cannot reach the server. Check your connection.',
   server_error: 'Something went wrong on the server.',

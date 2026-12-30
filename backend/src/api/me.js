@@ -5,7 +5,8 @@ import { requireRealm } from '../lib/session.js';
 import { publicUser } from './present.js';
 import { credentialStatus, submitCredentials, removeCredentials } from '../services/stores.js';
 import { listLimitEvents } from '../services/limits.js';
-import { describeAll } from '../services/serviceInfo.js';
+import R from '../../core/src/rules.js';
+import { describeAll, testRequest } from '../services/serviceInfo.js';
 import { loadSettings, saveSettings, setMode, markPricesReviewed, addGame, removeGame, catalog } from '../services/botSettings.js';
 
 export function meRouter(ctx) {
@@ -41,7 +42,13 @@ export function meRouter(ctx) {
   r.put('/mode', async (req, res) => res.json(await setMode(store, req.user.id, req.body.mode)));
   r.post('/settings/prices-reviewed', async (req, res) => res.json(await markPricesReviewed(store, req.user.id)));
   r.get('/services', async (req, res) => res.json({ services: describeAll((await loadSettings(store, req.user.id)).settings) }));
-  r.get('/catalog', (_req, res) => res.json({ games: catalog() }));
+  r.post('/test', (req, res) => {
+    const { g, c, values } = req.body;
+    const S = R.mergeSettings(req.body.settings);
+    if (!S.games[g] || !S.games[g].categories[c] || !values || typeof values !== 'object') throw bad('invalid_test');
+    res.json(testRequest(S, String(g), String(c), values));
+  });
+  r.get('/catalog', (_req, res) => res.json({ games: catalog(), deliveryOptions: R.DELIVERY_OPTIONS, ranks: R.RANKS }));
   r.post('/games', async (req, res) => res.json(await addGame(store, req.user.id, req.body)));
   r.delete('/games/:id', async (req, res) => res.json(await removeGame(store, req.user.id, req.params.id)));
 

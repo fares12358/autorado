@@ -13,6 +13,7 @@ export function SettingsProvider({ children }) {
   const [saved, setSaved] = useState(null);
   const [draft, setDraft] = useState(null);
   const [services, setServices] = useState([]);
+  const [meta, setMeta] = useState({ deliveryOptions: [], ranks: [] });
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
 
@@ -24,6 +25,7 @@ export function SettingsProvider({ children }) {
       const { data } = await api.get('/api/me/settings');
       setSaved(data.settings); setDraft(clone(data.settings));
       await loadServices();
+      setMeta((await api.get('/api/me/catalog')).data);
     } catch (e) { setError(messageFor(errorCode(e))); }
   }, [loadServices]);
   useEffect(() => { load(); }, [load]);
@@ -41,7 +43,7 @@ export function SettingsProvider({ children }) {
       await loadServices();
     };
     return {
-      S: draft, saved, services, dirty, toast,
+      S: draft, saved, services, meta, dirty, toast,
       get: (p) => get(draft, p),
       set: (p, v) => setDraft((d) => put(d, p, v)),
       discard: () => setDraft(clone(saved)),
@@ -62,7 +64,7 @@ export function SettingsProvider({ children }) {
       removeGame: (id, name) => guard(async () => { await takeGames((await api.delete(`/api/me/games/${id}`)).data); say(`${name} removed`); return true; }),
       say,
     };
-  }, [saved, draft, services, dirty, toast, loadServices, say]);
+  }, [saved, draft, services, meta, dirty, toast, loadServices, say]);
 
   if (error) return <div className="p-6"><Alert tone="error">{error}</Alert></div>;
   if (!value) return <div className="grid place-items-center p-16"><Spinner /></div>;

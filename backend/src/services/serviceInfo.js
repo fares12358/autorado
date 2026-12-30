@@ -21,7 +21,7 @@ export function describeCategory(S, g, c) {
   const f = FM.formOf(g, c);
   const P = 'games.' + g + '.categories.' + c + '.';
   const pr = P + 'pricing.';
-  const d = { g, c, name: cat.name, game: S.games[g].name, old: cat.type !== 'form', unit: 'step', accept: [], test: [], enabled: !!cat.enabled, type: cat.type || null, P };
+  const d = { g, c, name: cat.name, game: S.games[g].name, old: cat.type !== 'form', unit: 'step', accept: [], test: [], enabled: !!cat.enabled, type: cat.type || null, qty: !!(f && f.qty), P };
   const q = [['solo/duo', 'Ranked Solo/Duo'], ['flex', 'Ranked Flex']];
   const lol = () => { d.accept = [{ label: 'Region', list: 'filters.regions', add: 'pricing.regionAdd', opts: REG }, { label: 'Queue', list: 'filters.queues', opts: q }]; };
   if (cat.type === 'rankLadder') {
@@ -103,4 +103,43 @@ export function describeAll(S) {
     for (const c of Object.keys(game.categories || {})) out.push(describeCategory(S, g, c));
   }
   return out;
+}
+
+// "Test a request": runs the real offer code on a made-up request, with the settings as they are on screen (not yet saved).
+// t = { "<test label>": value }. Port of compute() in the extension's options.js.
+export function testRequest(S, g, c, t) {
+  const d = describeCategory(S, g, c);
+  const f = FM.formOf(g, c);
+  const s = JSON.parse(JSON.stringify(S));
+  s.testBuyer = ''; s.games[g].active = true; s.games[g].categories[c].enabled = true;
+  let v = Object.entries(t).concat(d.fixedTest || []);
+  if (f && f.model === 'skills') v = v.filter(([l]) => !/^(Profession|From skill|To skill)$/.test(l)).concat([[t.Profession, t['From skill'] + '-' + t['To skill']]]);
+  v = v.map(([l, x]) => {
+    const e = f && (f.extras || []).find((y) => y.label === l);
+    return { label: l, value: e && e.match === 'suffix' ? 'Realm - ' + x : String(x) };
+  });
+  const req = R.parseRequest(
+    { id: 't', gameId: g, boostingCategoryId: c, boostingCategoryTitle: d.name, buyerUsername: 'nova_77' },
+    { boostingRequestDetails: { descriptionValues: v }, sellerDetails: { boostingRequestSellerState: 'WaitingForOffer', offers: [] } },
+  );
+  const o = R.computeOffer(req, s);
+  // The lines of the receipt (what the price is made of), as the extension shows them.
+  const lines = [];
+  if (o.action === 'offer') {
+    const b = o.breakdown || {};
+    const base = b.base != null ? b.base : b.perWin != null ? b.wins * b.perWin : o.price;
+    const duo = d.flat ? 1 : b.duo || b.completionMult || 1;
+    const plus = (b.extraAdd || 0) + (b.regionAdd || 0) + (b.factionAdd || 0) + (b.realmAdd || 0);
+    const lp = b.lpDiscount || 0;
+    const run = base - lp;
+    const unit = d.flat ? 'Fixed price' : d.unit === '100 rating' ? Math.round(o.steps * 100) + ' rating' : o.steps + ' ' + d.unit + (o.steps === 1 ? '' : 's');
+    lines.push([unit, base]);
+    if (lp) lines.push(['Current LP', -lp]);
+    const da = run * (duo - 1);
+    if (da) lines.push(['Duo', da]);
+    if (plus) lines.push(['Extras', plus]);
+    const rest = Math.round((o.price - run - da - plus) * 100) / 100;
+    if (rest) lines.push(['Rounding, markup and limits', rest]);
+  }
+  return { action: o.action, price: o.price, delivery: o.delivery || null, steps: o.steps, reasons: o.reasons || [], lines };
 }
