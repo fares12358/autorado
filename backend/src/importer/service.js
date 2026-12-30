@@ -103,7 +103,7 @@ export function createImporterService(ctx, { fetchImpl, fetchGiven = !!fetchImpl
       getSettings: async () => { const why = await lockReason(await user()); return why ? { lockedReason: why, lockedMessage: why } : {}; },
       permission: async () => {
         const u = await user();
-        return { enabled: !!u && sectionAllowed(u, 'importer'), perDay: Math.min(1000, Math.max(1, Number(u?.permissions?.importerPerDay) || 100)), games: (id) => !!u && gameAllowed(u, id) };
+        return { enabled: !!u && sectionAllowed(u, 'importer'), perDay: Math.min(1000, Math.max(1, Number(u?.permissions?.importerPerDay) || 100)), games: (id) => !!u && gameAllowed(u, id, 'importer') };
       },
       notify: (title, text) => { notifyText(ctx, userId, `${title}: ${text}`).catch(() => {}); },
     });

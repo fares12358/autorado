@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
-import { Alert, Badge, Button, Card, Input, PasswordInput, Select, Toggle } from '../../components/ui/index.js';
+import { Alert, Badge, Button, Card, Input, PasswordInput, Toggle } from '../../components/ui/index.js';
 import { BotBadges } from './Bots.jsx';
 import { PageTitle } from '../../components/layout/PageTitle.jsx';
 import { adminAuth } from '../../auth/makeAuth.jsx';
@@ -11,53 +11,55 @@ import { can } from './AdminLayout.jsx';
 const toDateInput = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '');
 const fromDateInput = (v) => (v ? new Date(v + 'T23:59:59Z').toISOString() : null);
 
-const AREAS = [['boost', 'Boost'], ['items', 'Items'], ['topups', 'Top-ups'], ['importer', 'Importer']];
+const AREAS = [['boost', 'Boost', 'gamesBoost'], ['items', 'Items', 'gamesItems'], ['topups', 'Top-ups', 'gamesTopups'], ['importer', 'Importer', 'gamesImporter']];
+const norm = (l) => (l || []).map((g) => (g === 'lol' ? '17' : g)); // "lol" is the old name for 17
+
+// One area: on or off, and which games it works with. An area without its own list uses the old shared list.
+function AreaBox({ area, name, gk, value, onChange, games }) {
+  const [q, setQ] = useState('');
+  const on = !!value[area];
+  const list = norm(value[gk] ?? value.games);
+  const all = list.includes('*');
+  const set = (l) => onChange({ ...value, [gk]: l });
+  const toggle = (id) => set(list.includes(id) ? list.filter((g) => g !== id) : [...list, id]);
+  const shown = games.filter((g) => g[area] && (!q || g.name.toLowerCase().includes(q.toLowerCase())));
+  return (
+    <section className={`rounded-xl border p-3 ${on ? 'border-line' : 'border-line opacity-70'}`}>
+      <Toggle label={name} checked={on} onChange={(v) => onChange({ ...value, [area]: v, [gk]: value[gk] ?? list })} />
+      {on && (
+        <div className="mt-3 grid gap-2">
+          {area === 'importer' && (
+            <label className="flex items-center gap-2 text-sm">Most items per day
+              <input type="number" min="1" max="1000" className="min-h-9 w-24 rounded-lg border border-line bg-surface px-2" value={value.importerPerDay ?? 100}
+                onChange={(e) => onChange({ ...value, importerPerDay: e.target.value === '' ? undefined : Number(e.target.value) })} />
+            </label>
+          )}
+          <Toggle label={`All ${name.toLowerCase()} games`} checked={all} onChange={(v) => set(v ? ['*'] : [])} />
+          {!all && (
+            <>
+              <Input placeholder={`Search ${name.toLowerCase()} games`} autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} />
+              <div className="flex max-h-48 flex-wrap gap-1.5 overflow-y-auto">
+                {shown.map((g) => (
+                  <button type="button" key={g.id} aria-pressed={list.includes(g.id)} onClick={() => toggle(g.id)}
+                    className={`cursor-pointer rounded-full border px-3 py-1 text-sm ${list.includes(g.id) ? 'border-ink bg-ink text-white' : 'border-line bg-surface'}`}>{g.name}</button>
+                ))}
+                {!shown.length && <p className="text-sm text-mut">No game matches.</p>}
+              </div>
+              <span className="text-xs text-mut">{list.length} selected</span>
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
 
 export function PermissionsEditor({ value, onChange }) {
   const { data } = useFetch('/api/admin/games');
-  const [q, setQ] = useState('');
-  const [area, setArea] = useState('');
-  const all = value.games.includes('*');
-  const norm = value.games.map((g) => (g === 'lol' ? '17' : g)); // "lol" is the old name for 17
-  const has = (id) => norm.includes(id);
-  const toggle = (id) => onChange({ ...value, games: has(id) ? norm.filter((g) => g !== id) : [...norm, id] });
-  const list = (data?.games || []).filter((g) => (!q || g.name.toLowerCase().includes(q.toLowerCase())) && (!area || g[area]));
+  const games = data?.games || [];
   return (
-    <div className="grid gap-3">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {AREAS.map(([k, name]) => (
-          <Toggle key={k} label={name} checked={!!value[k]} onChange={(v) => onChange({ ...value, [k]: v })} />
-        ))}
-      </div>
-      {value.importer && (
-        <label className="flex items-center gap-2 text-sm">Importer: most items per day
-          <input type="number" min="1" max="1000" className="min-h-9 w-24 rounded-lg border border-line bg-surface px-2" value={value.importerPerDay ?? 100}
-            onChange={(e) => onChange({ ...value, importerPerDay: e.target.value === '' ? undefined : Number(e.target.value) })} />
-        </label>
-      )}
-      <Toggle label="All games" checked={all} onChange={(v) => onChange({ ...value, games: v ? ['*'] : [] })} />
-      {!all && (
-        <div className="grid gap-2">
-          <div className="flex flex-wrap gap-2">
-            <div className="min-w-48 flex-1"><Input placeholder="Search games" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-            <Select value={area} onChange={(e) => setArea(e.target.value)} aria-label="Show games of">
-              <option value="">All areas</option>
-              {AREAS.map(([k, name]) => <option key={k} value={k}>{name} games</option>)}
-            </Select>
-          </div>
-          <div className="grid max-h-72 gap-1 overflow-y-auto rounded-lg border border-line p-1">
-            {list.map((g) => (
-              <button type="button" key={g.id} aria-pressed={has(g.id)} onClick={() => toggle(g.id)}
-                className={`flex flex-wrap items-center justify-between gap-2 rounded-md px-3 py-1.5 text-start text-sm ${has(g.id) ? 'bg-ink text-white' : 'hover:bg-card2'}`}>
-                <span>{g.name}</span>
-                <span className="flex gap-1">{AREAS.filter(([k]) => g[k]).map(([k, name]) => <span key={k} className={`rounded-full px-2 text-[11px] ${has(g.id) ? 'bg-white/20' : 'bg-card2 text-mut'}`}>{name}</span>)}</span>
-              </button>
-            ))}
-            {!list.length && <p className="p-2 text-sm text-mut">No game matches.</p>}
-          </div>
-          <span className="text-xs text-mut">{value.games.length} selected</span>
-        </div>
-      )}
+    <div className="grid gap-3 md:grid-cols-2">
+      {AREAS.map(([area, name, gk]) => <AreaBox key={area} area={area} name={name} gk={gk} value={value} onChange={onChange} games={games} />)}
     </div>
   );
 }

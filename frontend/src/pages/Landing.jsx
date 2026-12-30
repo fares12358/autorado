@@ -77,8 +77,8 @@ function Games() {
   const { data } = useFetch('/api/public/games');
   const chip = 'rounded-full border border-line bg-card px-3 py-1 text-sm';
   return (
-    <section id="games" className="relative z-10 mx-auto max-w-6xl px-4 py-16">
-      <h2 className="text-3xl">Games we support</h2>
+    <section id="games" className="relative z-10 mx-auto max-w-6xl px-4 py-12 sm:py-16">
+      <h2 className="text-2xl sm:text-3xl">Games we support</h2>
       <p className="mt-2 max-w-2xl text-mut">Boosting runs on the games below. Items and top-ups cover hundreds of games on Eldorado. Need one that is not here? Tell us and we will add it.</p>
       <div className="mt-8 grid gap-4 lg:grid-cols-3">
         <div className="rounded-2xl border border-line bg-card/90 p-5">
@@ -104,33 +104,33 @@ export default function Landing() {
   return (
     <div className="relative min-h-screen overflow-x-clip bg-surface">
       <LogoBackdrop className="fixed inset-0 z-0" strength={0.6} />
-      <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
-        <Logo className="h-9" />
-        <nav className="flex items-center gap-2">
-          <a href="#pricing" className="hidden rounded-lg px-3 py-2 text-sm hover:bg-card2 sm:block">Pricing</a>
-          <Link to="/dashboard/login" className="rounded-lg px-3 py-2 text-sm hover:bg-card2">Sign in</Link>
-          <Link to={REGISTER} className="rounded-lg bg-acc px-4 py-2 font-ui text-sm font-extrabold text-ink hover:brightness-105">Start free trial</Link>
+      <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-3 sm:px-4 sm:py-4">
+        <Logo className="h-6 shrink-0 min-[360px]:h-7 sm:h-9" />
+        <nav className="flex min-w-0 items-center gap-0.5 sm:gap-2">
+          <a href="#pricing" className="rounded-lg px-1.5 py-2 min-[360px]:px-2 text-[13px] hover:bg-card2 sm:px-3 sm:text-sm">Pricing</a>
+          <Link to="/dashboard/login" className="rounded-lg px-1.5 py-2 min-[360px]:px-2 text-[13px] hover:bg-card2 sm:px-3 sm:text-sm">Sign in</Link>
+          <Link to={REGISTER} className="whitespace-nowrap rounded-lg bg-acc px-2.5 py-2 font-ui text-[13px] font-extrabold text-ink hover:brightness-105 sm:px-4 sm:text-sm"><span className="min-[400px]:hidden">Free trial</span><span className="hidden min-[400px]:inline">Start free trial</span></Link>
         </nav>
       </header>
 
       <section className="relative z-10 flex min-h-[calc(100svh-4.25rem)] items-center overflow-hidden bg-side text-white">
         <LogoBackdrop className="absolute inset-0" strength={1.3} />
-        <div className="relative mx-auto w-full max-w-6xl px-4 py-16 md:py-24">
-          <motion.h1 initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="max-w-3xl text-4xl leading-tight md:text-6xl">
+        <div className="relative mx-auto w-full max-w-6xl px-4 py-12 sm:py-16 md:py-24">
+          <motion.h1 initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="max-w-3xl text-3xl leading-tight min-[360px]:text-4xl md:text-6xl">
             Answer every Eldorado request <span className="text-acc">in seconds.</span>
           </motion.h1>
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }} className="mt-5 max-w-2xl text-lg text-white/75">
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }} className="mt-5 max-w-2xl text-base text-white/75 sm:text-lg">
             Autorado prices your boosting requests with your own rules, sends the offer and the chat message, keeps your items and top-ups at the top of the listing, and tells you on Telegram or Discord.
           </motion.p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link to={REGISTER} className="rounded-lg bg-acc px-6 py-3 font-ui font-extrabold text-ink hover:brightness-105">Start 7-day free trial</Link>
-            <a href="#features" className="rounded-lg border border-white/25 px-6 py-3 hover:bg-white/10">See what it does</a>
+          <div className="mt-8 flex flex-col gap-3 min-[420px]:flex-row min-[420px]:flex-wrap">
+            <Link to={REGISTER} className="rounded-lg bg-acc px-6 py-3 text-center font-ui font-extrabold text-ink hover:brightness-105">Start 7-day free trial</Link>
+            <a href="#features" className="rounded-lg border border-white/25 px-6 py-3 text-center hover:bg-white/10">See what it does</a>
           </div>
         </div>
       </section>
 
-      <section id="features" className="relative z-10 mx-auto max-w-6xl px-4 py-16">
-        <h2 className="text-3xl">What you get</h2>
+      <section id="features" className="relative z-10 mx-auto max-w-6xl px-4 py-12 sm:py-16">
+        <h2 className="text-2xl sm:text-3xl">What you get</h2>
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {FEATURES.map(({ icon: Icon, title, text }, i) => (
             <motion.article key={title} initial={{ opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: (i % 4) * 0.05 }}
@@ -146,8 +146,8 @@ export default function Landing() {
       <Games />
 
       <section className="relative z-10 bg-card2/80">
-        <div className="mx-auto max-w-6xl px-4 py-16">
-          <h2 className="text-3xl">How it works</h2>
+        <div className="mx-auto max-w-6xl px-4 py-12 sm:py-16">
+          <h2 className="text-2xl sm:text-3xl">How it works</h2>
           <ol className="mt-8 grid gap-4 md:grid-cols-3">
             {STEPS.map(([t, d], i) => (
               <li key={t} className="rounded-2xl border border-line bg-card p-5">
@@ -160,27 +160,27 @@ export default function Landing() {
         </div>
       </section>
 
-      <section id="trial" className="relative z-10 mx-auto max-w-6xl px-4 py-16">
-        <div className="rounded-3xl bg-side p-8 text-center text-white md:p-12">
+      <section id="trial" className="relative z-10 mx-auto max-w-6xl px-4 py-12 sm:py-16">
+        <div className="rounded-3xl bg-side p-6 text-center text-white sm:p-8 md:p-12">
           <h2 className="text-3xl md:text-4xl">Get your <span className="text-acc">free trial</span></h2>
           <p className="mx-auto mt-3 max-w-xl text-white/75">Use everything free for 7 days. Register with your email, connect your Eldorado keys and try it on your own store.</p>
           <Link to={REGISTER} className="mt-6 inline-block rounded-lg bg-acc px-8 py-3 font-ui font-extrabold text-ink hover:brightness-105">Start 7-day free trial</Link>
         </div>
       </section>
 
-      <section id="pricing" className="relative z-10 mx-auto max-w-6xl px-4 pb-20 pt-4">
+      <section id="pricing" className="relative z-10 mx-auto max-w-6xl px-4 pb-16 pt-4 sm:pb-20">
         <div className="text-center">
           <h2 className="text-3xl md:text-4xl">Simple pricing</h2>
           <p className="mx-auto mt-3 max-w-xl text-mut md:text-lg">Take everything, or only the part you need. Try it free for 7 days first.</p>
         </div>
         <div className="mt-12 grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-[1.25fr_1fr_1fr_1fr]">
-          <div className="relative flex flex-col rounded-[22px] border border-white/15 bg-ink p-7 text-white shadow-[0_24px_60px_-20px_rgba(245,182,58,0.45)] sm:col-span-2 lg:col-span-1 lg:-translate-y-3.5 lg:-mb-3.5">
+          <div className="relative flex flex-col rounded-[22px] border border-white/15 bg-ink p-5 text-white min-[360px]:p-7 shadow-[0_24px_60px_-20px_rgba(245,182,58,0.45)] sm:col-span-2 lg:col-span-1 lg:-translate-y-3.5 lg:-mb-3.5">
             <span className="absolute -top-3 start-7 rounded-full bg-acc px-3.5 py-1 font-ui text-xs font-extrabold tracking-wide text-ink">BEST VALUE</span>
             <span className="mb-3.5 grid size-10 place-items-center rounded-xl bg-white/10 text-acc"><FiStar /></span>
             <h3 className="text-xl">{FULL.title}</h3>
             <p className="mt-1.5 flex items-center gap-1.5 text-sm text-white/70">Everything, <b className="rounded-full border border-white/20 bg-white/10 px-2.5 font-ui text-[13px] text-white">all</b> supported games</p>
             <p className="mt-5 flex flex-wrap items-end gap-2">
-              <span className="font-ui text-5xl font-extrabold leading-none">{FULL.price}</span>
+              <span className="font-ui text-4xl font-extrabold leading-none min-[360px]:text-5xl">{FULL.price}</span>
               <span className="pb-1 text-white/70">/ month</span>
               <span className="pb-0.5 text-lg text-white/60 line-through decoration-2" aria-label="was 50 dollars">{FULL.was}</span>
             </p>
@@ -191,12 +191,12 @@ export default function Landing() {
             <Link to={REGISTER} className="mt-6 block rounded-xl bg-acc px-5 py-3 text-center font-ui text-sm font-extrabold text-ink hover:brightness-105">Start 7-day free trial</Link>
           </div>
           {SERVICES.map(({ icon: Icon, title, games, items, addon }) => (
-            <div key={title} className="flex flex-col rounded-[22px] border border-line bg-card/95 p-6">
+            <div key={title} className="flex flex-col rounded-[22px] border border-line bg-card/95 p-5 min-[360px]:p-6">
               <span className="mb-3.5 grid size-10 place-items-center rounded-xl bg-acc text-ink"><Icon /></span>
               <h3 className="text-xl">{title}</h3>
               <p className="mt-1.5 flex items-center gap-1.5 text-sm text-mut">For <b className="rounded-full border border-line bg-card2 px-2.5 font-ui text-[13px] text-tx">{games}</b> games</p>
               <p className="mt-5 flex flex-wrap items-end gap-2">
-                <span className="font-ui text-5xl font-extrabold leading-none">$10</span>
+                <span className="font-ui text-4xl font-extrabold leading-none min-[360px]:text-5xl">$10</span>
                 <span className="pb-1 text-mut">/ month</span>
                 <span className="pb-0.5 text-lg text-mut line-through decoration-2" aria-label="was 15 dollars">$15</span>
               </p>

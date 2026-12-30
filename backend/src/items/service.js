@@ -75,7 +75,7 @@ export function createItemsService(ctx, { fetchImpl, fetchGiven = !!fetchImpl, n
       kind, storage, shared: r.shared, fetch: doFetch, now, sleep,
       getSettings: async () => { const why = await lockReason(userId, kind); return why ? { lockedReason: why, lockedMessage: why } : {}; },
       allowed: async (type) => { const u = await store.findOne('users', { id: userId }); return !!u && (type === 'items' || type === 'topups') && sectionAllowed(u, type); },
-      gameAllowed: async () => { const u = await store.findOne('users', { id: userId }); return (id) => !!u && gameAllowed(u, id); },
+      gameAllowed: async () => { const u = await store.findOne('users', { id: userId }); return (id) => !!u && gameAllowed(u, id, kind); },
       onRun: (run) => { r.data.itemRuns = [{ ...run, kind }, ...(r.data.itemRuns || [])].slice(0, 100); persist(userId, r); },
       notify: (title, text) => { notifyText(ctx, userId, `${title}: ${text}`).catch(() => {}); },
     });
