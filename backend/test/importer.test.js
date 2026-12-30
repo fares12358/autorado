@@ -24,6 +24,7 @@ function world() {
     if (/^\/api\/library\/319\/CustomItem\?/.test(p)) return ok({ gameName: 'Arc Raiders', tradeEnvironments: [{ id: '13', value: 'Weapons', name: 'Item type', childTradeEnvironments: [{ id: '13-60', value: 'Bobcat IV', name: 'Item name', childTradeEnvironments: [] }] }] });
     if (p.startsWith('/api/v1/item-management/offers?')) return ok({ results: [{ offer: src('s1', 3), user: {} }, { offer: src('s2', 4), user: {} }], totalPages: 1 });
     if (p.startsWith('/api/v1/item-management/me/offers?')) return ok({ results: [], totalPages: 1 });
+    if (m === 'POST' && p === '/api/files/me/Offer') { w.uploads = (w.uploads || 0) + 1; assert.ok(init.body instanceof FormData && init.body.get('image')); return ok({ localPaths: ['a_Small.png', 'a_Large.png', 'a_Original.png'] }, 200); }
     if (m === 'POST' && p === '/api/v1/item-management/me/offers') { if (w.fail) return ok({ messages: ['bad'] }, w.fail); w.created.push(JSON.parse(init.body)); return ok([`new-${w.created.length}`], 201); }
     return ok({}, 404);
   };
@@ -94,4 +95,15 @@ test('a server not in real mode never calls Eldorado for the importer', async ()
   await app.store.update('users', { id: row.id }, { permissions: { ...row.permissions, importer: true } });
   app.ctx.importer = undefined;
   assert.equal((await c.post('/api/me/importer/read', { url: 'SOMEONE' })).body.error, 'eldorado_off');
+});
+
+test('own picture: uploaded once to Eldorado with the token and returned as file names', async () => {
+  const { c, w } = await setup('m5@example.com');
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+  const r = (await c.post('/api/me/importer/image', { dataUrl: png, name: 'my pic.png', mime: 'image/png' })).body;
+  assert.equal(r.ok, true, r.message);
+  assert.match(r.url, /a_Original\.png$/);
+  assert.deepEqual(Object.values(r.sets)[0], { s: 'a_Small.png', l: 'a_Large.png', o: 'a_Original.png' });
+  assert.equal(w.uploads, 1);
+  assert.equal((await c.post('/api/me/importer/image', { dataUrl: png, name: 'x.gif', mime: 'image/gif' })).body.ok, false);
 });
