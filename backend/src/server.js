@@ -1,3 +1,4 @@
+import './loadEnv.js';
 import { loadConfig } from './config.js';
 import { openStore } from './store/index.js';
 import { createMailer } from './mailer.js';

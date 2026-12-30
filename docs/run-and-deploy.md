@@ -18,37 +18,57 @@ You also need:
 
 ## 2. Run on your PC without Docker
 
-Windows PowerShell, from the repo folder:
+The API reads `backend/.env` (gitignored) when you run it from the `backend` folder. The root `.env` is only for Docker on the server.
 
 ```
 git clone https://github.com/fares12358/autorado.git
 cd autorado
 git config core.hooksPath .githooks
 cd backend ; npm ci
-$env:ADMIN_EMAIL="you@example.com" ; $env:ADMIN_PASSWORD="a-long-password" ; $env:ELDORADO_MODE="fake"
+copy .env.example .env        # then edit backend\.env, see (a) or (b) below
 npm run dev
 ```
 
-In a second terminal:
+In a second terminal: `cd autorado\frontend ; npm ci ; npm run dev`, then open http://localhost:5173 (admin login at `/admin/login`).
+
+**(a) Local, no Atlas, no Gmail** (data stays in memory and is lost on restart; email codes are printed in the API terminal):
 
 ```
-cd autorado\frontend ; npm ci ; npm run dev
+ELDORADO_MODE=fake
+ADMIN_EMAIL=you@example.com
+ADMIN_PASSWORD=a-long-password
 ```
 
-Open http://localhost:5173. No `.env` is needed: without `MONGODB_URI` the API keeps data in memory (lost on restart) and prints the email codes in the API terminal instead of sending mail.
+Leave every other line blank.
 
-To test with Atlas and real mail on your PC, create `.env` in the repo root from `.env.example` (fill `MONGODB_URI`, `SMTP_USER`, `SMTP_PASS`, `JWT_SECRET`, `CREDENTIALS_KEY`), then from `backend`:
+**(b) Local with Atlas and Gmail:**
 
 ```
-node --env-file=../.env src/server.js
-node --env-file=../.env scripts/seed-admin.js      # needs ADMIN_EMAIL and ADMIN_PASSWORD set as above
+MONGODB_URI=<the Atlas string, it starts with mongodb+srv://>
+MONGODB_DB=autorado_dev
+JWT_SECRET=<generated, see below>
+CREDENTIALS_KEY=<generated, see below>
+SMTP_USER=yourname@gmail.com
+SMTP_PASS=<16-character app password>
+ELDORADO_MODE=fake
+ADMIN_EMAIL=you@example.com
+ADMIN_PASSWORD=a-long-password
 ```
 
-Checks: `npm test` in `backend` (26 tests), `node scripts/check-secrets.js` in the repo root.
+Use a different database name than production (`autorado_dev`). Your PC's IP must be in the Atlas Network Access list. With Atlas the admin is not created at start: run `npm run seed:admin` once (from `backend`).
+
+**Generate the secrets on Windows PowerShell** (works the same on any system with Node):
+
+```
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"   # JWT_SECRET
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"      # CREDENTIALS_KEY
+```
+
+Checks: `npm test` in `backend` (26 tests), `node scripts/check-secrets.js` in the repo root. Never commit a `.env` file; the secret check fails if you try.
 
 ## 3. Deploy on the VPS (checklist)
 
-Do one step at a time. `$` lines run on the VPS.
+Do one step at a time. `$` lines run on the VPS. (On the server the root `.env` is used by Docker, not `backend/.env`.)
 
 - [ ] **DNS:** `autorado.fares-dev.tech` and `api.autorado.fares-dev.tech` both point to the VPS IP (`nslookup` from your PC).
 - [ ] **Atlas:** Network Access has the VPS IP.
