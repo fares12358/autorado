@@ -37,6 +37,7 @@ const TEXT = {
   section_not_allowed: 'The admin has not allowed this part for your account.',
   eldorado_off: 'Eldorado calls are switched off on this server.',
   invalid_action: 'That action is not available.',
+  no_credentials: 'Save your Eldorado keys first (Setup).',
   access_expired: 'Your access ended. Ask the admin to extend it.',
   invalid_game: 'That game could not be added.',
   network_error: 'Cannot reach the server. Check your connection.',

@@ -1,5 +1,6 @@
 // /api/me : the signed-in user's own account, Setup (Eldorado keys) and Limits.
 import { Router } from 'express';
+import { decryptJson } from '../lib/secrets.js';
 import { bad, forbidden, notFound, password, str } from '../lib/http.js';
 import { requireRealm, revokeAll, startSession } from '../lib/session.js';
 import { changePassword } from '../services/accounts.js';
@@ -41,6 +42,13 @@ export function meRouter(ctx) {
   r.delete('/credentials', async (req, res) => {
     await removeCredentials(store, req.user);
     res.json(await credentialStatus(store, req.user));
+  });
+
+  // "Find games from my account": the games Eldorado shows for this seller (subscriptions and recent requests). Read only.
+  r.post('/find-games', async (req, res) => {
+    const row = await store.findOne('credentials', { userId: req.user.id });
+    if (!row || row.status !== 'ok') throw bad('no_credentials');
+    res.json({ games: await ctx.eldorado.findGames(decryptJson(ctx.ring, row.enc)) });
   });
 
   // Boost settings: the server holds them, the website edits them.
