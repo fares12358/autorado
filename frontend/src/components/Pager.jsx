@@ -1,3 +1,4 @@
+import { Select } from './ui/Select.jsx';
 // Page buttons plus "rows per page". state = { page, size }; total = number of rows after filtering.
 export function Pager({ page, size, total, onChange }) {
   const pages = Math.max(1, Math.ceil(total / size));
