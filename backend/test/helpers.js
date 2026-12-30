@@ -3,14 +3,15 @@ import { loadConfig } from '../src/config.js';
 import { createMemoryStore } from '../src/store/memory.js';
 import { createEldorado } from '../src/eldorado/storeName.js';
 import { loadKeyRing } from '../src/lib/secrets.js';
+import { createNotifier } from '../src/lib/notify.js';
 import { createApp } from '../src/app.js';
 
-export async function startApp(env = {}) {
+export async function startApp(env = {}, { fetch: fetchImpl } = {}) {
   const cfg = loadConfig({ BCRYPT_ROUNDS: '4', AUTH_RATE_MAX: '1000', ELDORADO_MODE: 'fake', ...env });
   const store = createMemoryStore();
   const mails = [];
   const mailer = { async send(m) { mails.push(m); } };
-  const ctx = { cfg, store, mailer, eldorado: createEldorado(cfg), ring: loadKeyRing(cfg) };
+  const ctx = { cfg, store, mailer, eldorado: createEldorado(cfg), ring: loadKeyRing(cfg), notifier: createNotifier(cfg, fetchImpl) };
   const server = createApp(ctx).listen(0);
   const base = `http://127.0.0.1:${server.address().port}`;
   return {

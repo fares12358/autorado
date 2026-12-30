@@ -26,8 +26,8 @@ Slice = the pull request that brings it. "Server" = the setting is stored per us
 | Boost games `#games` | `/dashboard/games` | S1 | [x] search, All/On/Off filter, game cards, per-type switch, state tag, price range, Edit, remove game |
 | Add a game `#add` | `/dashboard/games/add` | S1 | [x] search, filter, Add, "My game is not here". [ ] "Find games from my account" (needs Eldorado call, S3) |
 | Price page of one request type `#g-<game>-<cat>-price` | `/dashboard/games/:g/:c` | S2 | [x] see section C |
-| Messages `#messages` | `/dashboard/messages` | S1 | [x] offer message, chat message, word buttons, live preview, chat delay. [ ] global chat image, chat limit box (S3) |
-| Alerts `#alerts` | `/dashboard/alerts` | S3 | [ ] Telegram (chat id, Open bot, Save, Test, Remove), Discord (webhook, Save, Test, Remove). Desktop notification: not on a website |
+| Messages `#messages` | `/dashboard/messages` | S1 | [x] offer message, chat message, word buttons, live preview, chat delay, main chat image (S3). [ ] chat limit box (needs the worker) |
+| Alerts `#alerts` | `/dashboard/alerts` | S3 | [x] Telegram (chat id, Open bot, Save, Test, Remove), Discord (webhook, Save, Test, Remove; link stored encrypted, shown masked). Desktop notification: not on a website |
 | Activity `#activity`, Boost logs `#boost-logs` | `/dashboard/limits` now | S4 | [ ] log list, search, game, category, time range, status chips, pager, Refresh, Reset starting point, Clear log; Limits tab (done as page) |
 | Account `#account` | `/dashboard/account` | S5 | [x] profile, subscription (basic). [ ] permissions list, change password |
 | Setup `#setup` | `/dashboard/setup` | S5 | [x] client id + secret, Test, Clear. [ ] Eldorado chat limit (measured), Backup (Export / Import / Reset), Updates (not needed) |
@@ -45,14 +45,15 @@ Slice = the pull request that brings it. "Server" = the setting is stored per us
 - [x] S2 Messages tab: own offer message, chat on/off, own or main text, image choice (the image file itself comes in S3)
 - [x] S2 More tab: rounding, markup, queue and region multipliers, extra percent, unknown value, special cases (JSON)
 - [x] S2 Test a request (server runs the real `core` code on the unsaved settings, receipt lines, price, delivery, skip reason)
-- [ ] later "Copy prices from <type>" (some game forms), yellow route and price curve bars in the editors, own chat image upload (S3)
+- [x] S3 Own chat image per request type
+- [ ] later "Copy prices from <type>" (some game forms), yellow route and price curve bars in the editors
 
 The server describes every request type for the website (`GET /api/me/services`, port of the extension's `info()`), and tests a request with `POST /api/me/test`.
 
 ## D. Slices
 1. **S1 (this PR)**: server settings store and API, shell, Home, Boost bot, Boost games, Add game, Messages. Includes the store name fix from `/api/users/me`.
 2. **S2**: price page of a request type, with Test a request.
-3. **S3**: Alerts (Telegram, Discord), chat image, Find games from my account.
+3. **S3 (done)**: Alerts (Telegram, Discord), chat images. "Find games from my account" moves to phase 4 (it needs the worker's Eldorado calls).
 4. **S4**: Activity and logs (needs the log store; filled by the worker in phase 4).
 5. **S5**: Account, Setup extras, Backup (import an extension export, export back), Arabic + English with right-to-left.
 6. **S6**: admin area pieces, polish, phone pass.

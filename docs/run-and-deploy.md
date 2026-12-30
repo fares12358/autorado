@@ -107,3 +107,10 @@ Do one step at a time. `$` lines run on the VPS. (On the server the root `.env` 
 - [ ] **Update later:** `$ git pull && docker compose up -d --build`.
 
 If the site loads but login says "Cannot reach the server": `VITE_API_URL` was blank or wrong when the web image was built. Fix `.env`, then `docker compose build --no-cache web && docker compose up -d`.
+
+
+## Telegram and Discord alerts
+
+- Discord needs nothing on the server. Each user pastes their own webhook link on the Alerts page.
+- Telegram uses one bot for everybody. Local test: create a bot with @BotFather, put its token in `TELEGRAM_BOT_TOKEN` and its name (without the @) in `TELEGRAM_BOT_USERNAME` in `backend/.env`. Then a user can paste their chat id on the Alerts page and press "Send test message". (Without the webhook below, the user finds their chat id another way, for example from @userinfobot.)
+- The bot answers `/start` with the chat id only when Telegram can reach the API over HTTPS. That is a deploy step, for later: set `TELEGRAM_WEBHOOK_SECRET` to a random string, then tell Telegram once: `https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://<api domain>/api/telegram/webhook&secret_token=<the same secret>`. Never put the token in git.

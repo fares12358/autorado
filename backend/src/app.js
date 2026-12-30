@@ -5,6 +5,7 @@ import cookieParser from 'cookie-parser';
 import { HttpError } from './lib/http.js';
 import { authRouter } from './api/auth.js';
 import { meRouter } from './api/me.js';
+import { telegramHookRouter } from './api/telegramHook.js';
 import { adminRouter } from './api/admin.js';
 
 // ctx = { cfg, store, mailer, eldorado, ring }
@@ -15,8 +16,10 @@ export function createApp(ctx) {
   app.use(helmet());
   app.use(cors({ origin: ctx.cfg.siteOrigin, credentials: true }));
   app.use(['/api/me/settings', '/api/me/test'], express.json({ limit: '1mb' })); // settings files are bigger than other bodies
+  app.use('/api/me/chat-image', express.json({ limit: '2.5mb' })); // a 1.5 MB picture is about 2 MB as base64
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
+  app.use('/api/telegram/webhook', telegramHookRouter(ctx)); // called by Telegram, so no cookie and no CSRF header; it checks its own secret
 
   // Cookie auth: browsers cannot send this custom header cross-site without CORS approval, so it blocks CSRF.
   app.use('/api', (req, res, next) => {

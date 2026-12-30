@@ -24,6 +24,10 @@ export function loadConfig(env = process.env) {
     defaultTrialDays: int(env.DEFAULT_TRIAL_DAYS, 7),
     eldoradoMode: env.ELDORADO_MODE || 'off', // off | fake (dev only) | real
     eldoradoBase: env.ELDORADO_BASE || 'https://www.eldorado.gg',
+    // One Telegram bot for the whole service. Users only enter their own chat id.
+    telegramToken: (env.TELEGRAM_BOT_TOKEN || '').trim(),
+    telegramBotName: (env.TELEGRAM_BOT_USERNAME || '').trim().replace(/^@/, ''),
+    telegramWebhookSecret: (env.TELEGRAM_WEBHOOK_SECRET || '').trim(), // checked on the bot's webhook calls
     smtp: {
       host: env.SMTP_HOST || 'smtp.gmail.com',
       port: int(env.SMTP_PORT, 465),

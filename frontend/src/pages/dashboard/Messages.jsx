@@ -1,6 +1,7 @@
 import { PageTitle } from '../../components/layout/PageTitle.jsx';
 import { Card, SetRow } from '../../components/ui/index.js';
 import { useBot } from '../../settings/SettingsContext.jsx';
+import { ChatImage } from '../../components/ChatImage.jsx';
 import { NumberBox } from './BoostBot.jsx';
 
 const WORDS = ['buyer', 'currentRank', 'desiredRank', 'region', 'queue', 'completion', 'price', 'delivery'];
@@ -38,6 +39,10 @@ export default function Messages() {
       <p className="-mt-3 mb-4 text-mut">Every service uses these two messages. A service can have its own text on its Messages tab.</p>
       <MessageBox title="Offer message" note="Sent inside every offer. Click a word to insert it." path="message" list={WORDS} />
       <MessageBox title="Chat message" note="Sent in the Eldorado chat after an offer, for services with chat on. Live only." path="chatMessage" list={WORDS.filter((w) => !['queue', 'completion'].includes(w))} />
+      <Card title="Chat image" className="mb-4">
+        <p className="mb-3 text-sm text-mut">One picture sent after the chat message, for services whose Image setting is “Main image”.</p>
+        <ChatImage slot="global" title="Main image" />
+      </Card>
       <Card title="Chat timing">
         <SetRow title="Wait before opening the chat"><NumberBox label="Seconds" unit="seconds" value={bot.S.chatDelaySeconds} onChange={(v) => bot.set('chatDelaySeconds', v)} /></SetRow>
       </Card>
