@@ -1,6 +1,7 @@
 // Creates (or resets) the first admin with a full-access role.
 // Usage: ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='...' npm run seed:admin
 // The password is read once from the environment of this command only; do not put it in .env.
+import '../src/loadEnv.js';
 import { loadConfig } from '../src/config.js';
 import { openStore } from '../src/store/index.js';
 import { seedAdmin } from '../src/services/seedAdmin.js';
