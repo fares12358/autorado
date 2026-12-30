@@ -215,3 +215,18 @@ test('bot status for Home and the admin Bots list', async () => {
   assert.equal(me.offersToday, 1);
   assert.equal(me.keys, 'ok');
 });
+
+test('logging the same request twice never clashes and never throws (the bootLogs DuplicateKeyError)', async () => {
+  const { appendLog, listLogs } = await import('../src/services/activity.js');
+  const { createMemoryStore } = await import('../src/store/memory.js');
+  const store = createMemoryStore();
+  const a = await appendLog(store, 'u1', { kind: 'request', id: 'req-1', action: 'skip' });
+  const b = await appendLog(store, 'u1', { kind: 'request', id: 'req-1', action: 'skip' });
+  assert.ok(a.id && b.id && a.id !== b.id);
+  assert.equal(a.requestId, 'req-1');
+  assert.equal((await listLogs(store, 'u1')).total, 2);
+  // a failing store is logged, not thrown
+  const broken = { insert: async () => { throw new Error('db down'); }, find: async () => [], delete: async () => 0 };
+  const q = console.error; console.error = () => {};
+  try { assert.equal(await appendLog(broken, 'u1', { kind: 'info' }), null); } finally { console.error = q; }
+});

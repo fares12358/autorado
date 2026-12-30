@@ -303,10 +303,9 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
     if (isLive && sum.ran) {
       if (!st.runId) {
         const row = await appendRun(store, user.id, { start: now(), end: null, mode: 'live', checks: 0, offers: 0, skipped: 0, errors: 0 });
-        await patchState(store, user.id, { runId: row.id });
-        st.runId = row.id;
+        if (row) { await patchState(store, user.id, { runId: row.id }); st.runId = row.id; }
       }
-      const run = await store.findOne('botRuns', { id: st.runId });
+      const run = st.runId ? await store.findOne('botRuns', { id: st.runId }) : null;
       if (run) await store.update('botRuns', { id: run.id }, { checks: (run.checks || 0) + sum.checks, offers: (run.offers || 0) + sum.offers, skipped: (run.skipped || 0) + sum.skipped, errors: (run.errors || 0) + sum.errors, end: now() });
     } else if (!isLive && st.runId) {
       await store.update('botRuns', { id: st.runId }, { end: now() });
