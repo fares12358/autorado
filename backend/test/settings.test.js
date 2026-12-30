@@ -1,6 +1,6 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startApp, registerUser } from './helpers.js';
+import { startApp, registerUser, seedAdmin } from './helpers.js';
 
 const app = await startApp();
 after(() => app.close());
@@ -149,7 +149,7 @@ test('GET /api/me/games lists the games per area for this account', async () => 
   assert.ok(g.items.length > 100 && g.topups.length > 50);
   assert.equal(g.importer.games.length, 8);
   assert.equal(g.importer.perDay, 40);
-  assert.equal(g.all, true);
+  assert.equal(g.all.boost, true);
 });
 
 test('GET /api/public/games needs no login and lists supported games', async () => {
@@ -157,4 +157,25 @@ test('GET /api/public/games needs no login and lists supported games', async () 
   assert.equal(r.status, 200);
   assert.ok(r.body.boost.includes('Valorant') && r.body.boost.includes('League of Legends'));
   assert.ok(r.body.items.count > 100 && r.body.topups.names.includes('Genshin Impact'));
+});
+
+test('games can be set per area: each area has its own list, and an area without one uses the shared list', async () => {
+  const { c, user } = await registerUser(app, 'area1@example.com');
+  await app.store.update('users', { id: user.id }, { permissions: { boost: true, items: true, topups: true, importer: true, games: ['17'], gamesItems: ['201', '70'], gamesTopups: [], gamesBoost: ['32'] } });
+  const g = (await c.get('/api/me/games')).body;
+  assert.deepEqual(g.boost.map((x) => x.id), ['32']);        // own list
+  assert.deepEqual(g.items.map((x) => x.id).sort(), ['201', '70']);
+  assert.equal(g.topups.length, 0);                            // empty own list = none
+  assert.deepEqual(g.importer.games.map((x) => x.id), []);     // importer has no own list: shared list has only 17, not an importer game
+  const cat = (await c.get('/api/me/catalog')).body.games;
+  assert.equal(cat.find((x) => x.id === '32').allowed, true);
+  assert.equal(cat.find((x) => x.id === '17').allowed, false);  // boost list is ['32'] only
+});
+
+test('admin saves per-area game lists', async () => {
+  const { c } = await seedAdmin(app, { email: 'area-admin@example.com', roleName: 'AreaAdmin' });
+  const r = await c.post('/api/admin/users', { email: 'area2@example.com', password: 'areapass123', permissions: { boost: true, items: true, topups: false, importer: false, games: [], gamesBoost: ['17'], gamesItems: ['*'], gamesTopups: [], gamesImporter: [] } });
+  assert.equal(r.status, 201);
+  assert.deepEqual(r.body.user.permissions.gamesItems, ['*']);
+  assert.deepEqual(r.body.user.permissions.gamesBoost, ['17']);
 });

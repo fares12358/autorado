@@ -49,7 +49,7 @@ function AreaGames({ name, area, allowed, data }) {
           {imp && <p className="mb-1 text-mut">Limit: <b className="text-tx">{data.importer.perDay} items a day</b></p>}
           {!list.length ? <p className="text-mut">No game is allowed here yet.</p> : (
             <>
-              <p className="mb-1 text-mut">{data.all && !imp ? `All ${list.length} games` : `${list.length} game${list.length === 1 ? '' : 's'}`}</p>
+              <p className="mb-1 text-mut">{data.all?.[area] && !imp ? `All ${list.length} games` : `${list.length} game${list.length === 1 ? '' : 's'}`}</p>
               <ul className="flex flex-wrap gap-1.5">{shown.map((g) => <li key={g.id} className="rounded-full border border-line bg-card2 px-2.5 py-0.5 text-xs">{g.name}</li>)}</ul>
               {list.length > 8 && <button type="button" onClick={() => setAll(!all)} className="mt-2 cursor-pointer text-xs underline">{all ? 'Show fewer' : `Show all ${list.length}`}</button>}
             </>
