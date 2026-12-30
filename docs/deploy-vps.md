@@ -1,0 +1,142 @@
+# Deploy Autorado on the VPS (step by step)
+
+Order: clone the repo, set the envs, test Docker, link the domains, Nginx, then SSL. We do this together, one step at a time. After each step, check "You should see" before the next one.
+`$` lines run on the VPS. Nothing here touches the old Vercel backend or the extension: they stay as the fallback.
+
+Server: Ubuntu 24.04, Docker, 1 vCPU, 4 GB RAM. The compose file caps Autorado at about 700 MB RAM and 1 CPU so the 4 other projects stay safe.
+
+## 0. Before you start (5 minutes)
+
+1. **Atlas.** Network Access: add the VPS IP. Make a NEW database user and keep the connection string (`mongodb+srv://...`).
+2. **Gmail app password** (16 characters) and the Gmail address.
+3. **Secrets.** Make two random values (on any PC with Node):
+   ```
+   node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"   # JWT_SECRET
+   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"      # encryption key
+   ```
+   Save the encryption key in a safe place OFF the server. If it is lost, every saved Eldorado key is unreadable.
+4. **Ports.** On the VPS: `$ ss -ltnp | grep -E ':(4000|8080)\b'`. You should see nothing. If a port is used, pick free ones (for example 4310 and 8310) and put them in `API_PORT` / `WEB_PORT` in `.env` and in the Nginx file (step 5).
+
+## 1. Get the code
+
+```
+$ cd /opt/apps
+$ git clone https://github.com/fares12358/autorado.git
+$ cd autorado
+```
+You should see the folders `backend`, `frontend`, `deploy`, `docs`.
+
+## 2. Fill `.env` (names only, you type the values)
+
+```
+$ cp .env.example .env
+$ nano .env
+```
+Fill these names. Leave every other line blank.
+- `NODE_ENV=production`
+- `MONGODB_URI`, `MONGODB_DB=autorado`
+- `JWT_SECRET`
+- `SITE_ORIGIN=https://autorado.fares-dev.tech`
+- `VITE_API_URL=https://api.autorado.fares-dev.tech`
+- `SMTP_USER`, `SMTP_PASS`
+- `ELDORADO_MODE=real`
+- `WORKER` stays **blank** for now (first start is read-only; we turn it on in step 9)
+- `API_PORT`, `WEB_PORT` only if step 0.4 found a clash
+
+Then: `$ chmod 600 .env`
+
+Put the encryption key in a file (the key itself never goes in git):
+```
+$ umask 077
+$ nano secrets/credentials_key        # paste the key, one line, save
+$ chmod 644 secrets/credentials_key   # the container user must read it
+```
+
+## 3. Build and start
+
+```
+$ docker compose up -d --build
+$ docker compose ps
+$ curl -s http://127.0.0.1:4000/api/health
+```
+You should see both containers `running` (api becomes `healthy` after ~30 s) and `{"ok":true}`.
+The build takes a few minutes on 1 vCPU. If it is killed (out of memory), tell us; we will build with `docker compose build api` then `web` one by one.
+
+Check the log: `$ docker compose logs --tail 30 api`. You should see `[worker] boost engine is OFF: ...` (that is right for now). No red errors.
+
+## 4. Link the domains (DNS)
+
+At your DNS provider, make two A records that point to the VPS IP: `autorado.fares-dev.tech` and `api.autorado.fares-dev.tech`.
+From your PC: `nslookup autorado.fares-dev.tech` and `nslookup api.autorado.fares-dev.tech`. You should see the VPS IP for both (DNS can take a few minutes).
+
+## 5. Nginx (host)
+
+```
+$ sudo cp deploy/nginx/autorado.conf.example /etc/nginx/sites-available/autorado
+$ sudo nano /etc/nginx/sites-available/autorado     # only if you changed the ports
+$ sudo ln -s /etc/nginx/sites-available/autorado /etc/nginx/sites-enabled/autorado
+$ sudo nginx -t
+$ sudo systemctl reload nginx
+```
+You should see `syntax is ok` and `test is successful`. This does not touch the other projects' sites (it only adds two new names).
+
+## 6. SSL (certbot)
+
+```
+$ sudo certbot --nginx -d autorado.fares-dev.tech -d api.autorado.fares-dev.tech
+```
+Choose "redirect to HTTPS". You should see "Congratulations". Renewal is automatic (`sudo certbot renew --dry-run` to prove it).
+
+## 7. First admin
+
+```
+$ docker compose run --rm -e ADMIN_EMAIL=you@example.com -e ADMIN_PASSWORD='a-long-password' api node scripts/seed-admin.js
+$ history -c
+```
+You should see `Admin created: you@example.com`.
+
+## 8. First-run checks (still read-only)
+
+On your phone or PC:
+1. https://api.autorado.fares-dev.tech/api/health shows `{"ok":true}`.
+2. https://autorado.fares-dev.tech opens the landing page (padlock shown).
+3. Register with a real email: the code arrives by Gmail, login works.
+4. `/admin/login` signs in with the admin. Overview shows no errors.
+5. Setup: add Eldorado keys of a test store. The store name must appear.
+6. Restart test: `$ docker compose restart` then sign in again. Nothing lost.
+
+Problems: "Cannot reach the server" on the site means `VITE_API_URL` was wrong when the web image was built. Fix `.env`, then `$ docker compose build --no-cache web && docker compose up -d`.
+
+## 9. Turn the engine on (only after step 8 is good)
+
+1. Admin Overview: the kill switch stays ON-ready (it can stop everything at once).
+2. `$ nano .env` and set `WORKER=on`, then `$ docker compose up -d`.
+3. `$ docker compose logs --tail 20 api`: you should see `[worker] boost engine started`.
+4. Follow `docs/phase6-first-live.md` with YOUR own account first (test buyer, Live).
+5. Then test the not-yet-proven parts, one at a time: item price change, pause/resume, top-up price, importer publish with ONE item (quantity 1), own picture upload, buyer-starts-chat.
+
+## 10. Watch the server
+
+```
+$ docker stats --no-stream      # api should stay under ~400 MB
+$ docker compose logs -f api    # Ctrl+C to leave
+$ df -h /                       # disk
+```
+Check the admin Limits tab for 429s (Eldorado answered "slow down"; the server waits 60 s by itself).
+
+## Update later
+
+```
+$ cd /opt/apps/autorado && git pull && docker compose up -d --build
+```
+
+## Roll back
+
+- **Code went wrong:** `$ git log --oneline -5`, then `$ git checkout <older commit> && docker compose up -d --build`.
+- **Engine misbehaves:** admin Overview kill switch (instant), or set `WORKER=` blank in `.env` and `$ docker compose up -d`.
+- **Remove everything of Autorado:** `$ docker compose down`, `$ sudo rm /etc/nginx/sites-enabled/autorado && sudo nginx -t && sudo systemctl reload nginx`. Other projects are not touched. DNS stays as is.
+- **Fallback for users:** the old Vercel backend (tag `backend-vercel-0.10.0`) and extension 0.30.0 were never changed, so users can go back to them.
+
+## Can this server carry 20 stores?
+
+Yes for about 20 stores. The work is mostly waiting for Eldorado answers, not heavy CPU. Expect the api container at roughly 150 to 400 MB RAM and low CPU. The things to watch: the other 4 projects share the same CPU and RAM, Eldorado may answer 429 when many stores call from one IP (not yet tested at that size; the server waits 60 s and logs it), and the Atlas free tier is small. If `docker stats` shows the api near 600 MB or the CPU stuck high, tell us before adding more users.

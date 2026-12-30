@@ -83,6 +83,8 @@ To use the real Eldorado in the Setup page locally, set `ELDORADO_MODE=real` in 
 
 ## 3. Deploy on the VPS (checklist)
 
+The full step-by-step guide is `docs/deploy-vps.md`; use that one. The list below is the older short version.
+
 Do one step at a time. `$` lines run on the VPS. (On the server the root `.env` is used by Docker, not `backend/.env`.)
 
 - [ ] **DNS:** `autorado.fares-dev.tech` and `api.autorado.fares-dev.tech` both point to the VPS IP (`nslookup` from your PC).
