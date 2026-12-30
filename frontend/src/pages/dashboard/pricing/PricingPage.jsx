@@ -22,6 +22,12 @@ function NumberInput({ value, onChange, label, step = '0.01', w = 'w-24', sm = f
   return <input aria-label={label} inputMode="decimal" step={step} className={`${w} ${sm ? 'min-h-7 px-1.5 text-sm' : 'min-h-9 px-2'} rounded-lg border border-line bg-surface`} value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)} />;
 }
 
+// A small label above its value, used in the one-line auto-pricing row.
+function Stat({ label, children }) { return <span className="flex flex-col text-xs leading-tight text-mut">{label}<b className="font-ui text-sm text-tx">{children}</b></span>; }
+function Field2({ label, children }) {
+  return <label className="flex min-w-0 flex-1 flex-col gap-0.5 text-xs text-mut xl:flex-none"><span>{label} ($)</span>{children}</label>;
+}
+
 // The line under an item: when it last changed, whether it may change now, and the API state (same words as the extension).
 function RowNote({ id, d, state }) {
   const t = Date.now(), st = d.status, r = (d.runtime || {})[id] || {}, c = (d.config.items || {})[id];
@@ -205,26 +211,26 @@ export default function PricingPage({ kind, view = 'list' }) {
             const noFloor = it.on !== false && !r.gone && !(num(it.floor) > 0);
             return (
               <div key={id} className="grid gap-1 rounded-xl border border-line bg-card px-3 py-2">
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                  <div className="min-w-0 flex-1 basis-56">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 xl:flex-nowrap">
+                  <div className="order-1 min-w-0 flex-1 basis-40 xl:order-none xl:basis-56">
                     <b className="block truncate leading-tight">{o?.title || it.title || (r.gone && r.gone.title) || id}</b>
                     <small className="block truncate text-mut">{o?.game || it.game || ''}{o?.state && !/active/i.test(o.state) ? ` · ${o.state}` : ''}</small>
                   </div>
-                  <p className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-sm">
-                    <span><span className="text-mut">Your price </span><b className="font-ui">{money(r.current ?? o?.usd ?? o?.price)}</b></span>
-                    <span><span className="text-mut">Top seller </span><b className="font-ui">{money(r.competitor?.price)}</b></span>
-                    <span><span className="text-mut">Plan </span><b className="font-ui">{r.target != null && r.action !== 'skip' ? money(r.target) : '–'}</b></span>
-                  </p>
-                  <span className="flex items-center gap-2">
+                  <div className="order-3 flex basis-full flex-wrap items-center gap-x-5 gap-y-1 xl:order-none xl:basis-auto xl:flex-nowrap">
+                    <Stat label="Your price">{money(r.current ?? o?.usd ?? o?.price)}</Stat>
+                    <Stat label="Top seller">{money(r.competitor?.price)}</Stat>
+                    <Stat label="Plan">{r.target != null && r.action !== 'skip' ? money(r.target) : '–'}</Stat>
                     {r.gone && <Badge tone="err">Gone</Badge>}{noFloor && <Badge tone="warn">Needs floor</Badge>}{r.action === 'error' && <Badge tone="err">Failed, see Logs</Badge>}
+                  </div>
+                  <div className="order-4 flex basis-full items-end gap-3 xl:order-none xl:basis-auto">
+                    <Field2 label="Floor"><NumberInput sm label="Floor price" value={it.floor} onChange={(v) => editItem(id, { floor: v })} w="w-full xl:w-20" /></Field2>
+                    <Field2 label="Step"><NumberInput sm label="Step under" value={it.step} onChange={(v) => editItem(id, { step: v })} w="w-full xl:w-16" /></Field2>
+                    <Field2 label="Ceiling"><NumberInput sm label="Ceiling price" value={it.ceiling} onChange={(v) => editItem(id, { ceiling: v })} w="w-full xl:w-20" /></Field2>
+                  </div>
+                  <span className="order-2 flex items-center gap-2 xl:order-none">
                     <Switch label={`Pricing on for ${o?.title || id}`} on={it.on !== false && !r.gone} disabled={!!r.gone} onChange={(v) => editItem(id, { on: v })} />
                     <button className="cursor-pointer rounded-lg border border-line p-1.5" aria-label="Remove from auto pricing" onClick={() => editItem(id, { auto: false })}><FiX /></button>
                   </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                  <label className="flex items-center gap-1"><span className="text-mut">Floor</span>$<NumberInput sm label="Floor price" value={it.floor} onChange={(v) => editItem(id, { floor: v })} w="w-20" /></label>
-                  <label className="flex items-center gap-1"><span className="text-mut">Step</span>$<NumberInput sm label="Step under" value={it.step} onChange={(v) => editItem(id, { step: v })} w="w-16" /></label>
-                  <label className="flex items-center gap-1"><span className="text-mut">Ceiling</span>$<NumberInput sm label="Ceiling price" value={it.ceiling} onChange={(v) => editItem(id, { ceiling: v })} w="w-20" /></label>
                 </div>
                 <RowNote id={id} d={d} state={o?.state} />
               </div>
