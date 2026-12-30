@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Alert, Switch, SetRow } from '../../../components/ui/index.js';
+import { ChatImage } from '../../../components/ChatImage.jsx';
+import { Switch, SetRow } from '../../../components/ui/index.js';
 import { useBot } from '../../../settings/SettingsContext.jsx';
 import { get } from '../../../settings/paths.js';
 import { Block, PNum, PSelect, PSwitch, PText, cls } from './fields.jsx';
@@ -106,7 +107,7 @@ export function MsgTab({ d }) {
             <SetRow title="Text"><PSelect p={P + 'chat.messageMode'} label="Chat text" options={[['global', 'Main chat message'], ['own', 'Its own text']]} /></SetRow>
             {bot.get(P + 'chat.messageMode') === 'own' && <PText p={P + 'chat.message'} label="Chat text" />}
             <SetRow title="Image"><PSelect p={P + 'chat.imageMode'} label="Chat image" options={[['none', 'No image'], ['global', 'Main image'], ['own', 'Its own image']]} /></SetRow>
-            {bot.get(P + 'chat.imageMode') !== 'none' && <Alert tone="info">Saving the chat image comes with the Alerts step. The choice is kept.</Alert>}
+            {bot.get(P + 'chat.imageMode') === 'own' && <ChatImage slot={`${d.g}:${d.c}`} title="Its own image" />}
           </>
         )}
       </Block>

@@ -9,6 +9,8 @@ export const UNIQUES = {
   otps: [['email', 'purpose']],
   settings: [['key']],
   userSettings: [['userId']],
+  alerts: [['userId']],
+  chatImages: [['userId', 'key']],
 };
 export const TTL = { otps: 'expiresAt', refreshTokens: 'expiresAt' };
 

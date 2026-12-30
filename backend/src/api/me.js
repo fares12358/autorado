@@ -1,11 +1,13 @@
 // /api/me : the signed-in user's own account, Setup (Eldorado keys) and Limits.
 import { Router } from 'express';
-import { bad, str } from '../lib/http.js';
+import { bad, notFound, str } from '../lib/http.js';
 import { requireRealm } from '../lib/session.js';
 import { publicUser } from './present.js';
 import { credentialStatus, submitCredentials, removeCredentials } from '../services/stores.js';
 import { listLimitEvents } from '../services/limits.js';
 import R from '../../core/src/rules.js';
+import { alertStatus, saveTelegram, saveDiscord, testTelegram, testDiscord } from '../services/alerts.js';
+import { listImages, readImage, removeImage, saveImage } from '../services/chatImages.js';
 import { describeAll, testRequest } from '../services/serviceInfo.js';
 import { loadSettings, saveSettings, setMode, markPricesReviewed, addGame, removeGame, catalog } from '../services/botSettings.js';
 
@@ -51,6 +53,25 @@ export function meRouter(ctx) {
   r.get('/catalog', (_req, res) => res.json({ games: catalog(), deliveryOptions: R.DELIVERY_OPTIONS, ranks: R.RANKS }));
   r.post('/games', async (req, res) => res.json(await addGame(store, req.user.id, req.body)));
   r.delete('/games/:id', async (req, res) => res.json(await removeGame(store, req.user.id, req.params.id)));
+
+  // Alerts: Telegram chat id and Discord webhook (the webhook link is stored encrypted and never sent back whole).
+  r.get('/alerts', async (req, res) => res.json(await alertStatus(ctx, req.user.id)));
+  r.put('/alerts/telegram', async (req, res) => res.json(await saveTelegram(ctx, req.user.id, req.body.chatId)));
+  r.delete('/alerts/telegram', async (req, res) => res.json(await saveTelegram(ctx, req.user.id, '')));
+  r.post('/alerts/telegram/test', async (req, res) => res.json(await testTelegram(ctx, req.user)));
+  r.put('/alerts/discord', async (req, res) => res.json(await saveDiscord(ctx, req.user.id, req.body.webhookUrl)));
+  r.delete('/alerts/discord', async (req, res) => res.json(await saveDiscord(ctx, req.user.id, '')));
+  r.post('/alerts/discord/test', async (req, res) => res.json(await testDiscord(ctx, req.user)));
+
+  // Chat pictures: key is "global" or "<gameId>:<categoryId>".
+  r.get('/chat-image', async (req, res) => res.json({ images: await listImages(store, req.user.id) }));
+  r.put('/chat-image/:key', async (req, res) => res.json(await saveImage(store, req.user.id, req.params.key, req.body.data)));
+  r.delete('/chat-image/:key', async (req, res) => { await removeImage(store, req.user.id, req.params.key); res.json({ ok: true }); });
+  r.get('/chat-image/:key/file', async (req, res) => {
+    const img = await readImage(store, req.user.id, req.params.key);
+    if (!img) throw notFound();
+    res.set({ 'Content-Type': img.mime, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }).send(Buffer.from(img.data, 'base64'));
+  });
 
   r.get('/limits', async (req, res) => res.json({ events: await listLimitEvents(store, { userId: req.user.id }, 100) }));
   return r;

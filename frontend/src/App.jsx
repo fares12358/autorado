@@ -12,6 +12,7 @@ import BoostGames from './pages/dashboard/BoostGames.jsx';
 import AddGame from './pages/dashboard/AddGame.jsx';
 import Messages from './pages/dashboard/Messages.jsx';
 import ServicePage from './pages/dashboard/ServicePage.jsx';
+import Alerts from './pages/dashboard/Alerts.jsx';
 import Account from './pages/dashboard/Account.jsx';
 import AdminLayout from './pages/admin/AdminLayout.jsx';
 import Overview from './pages/admin/Overview.jsx';
@@ -34,7 +35,7 @@ function DashboardArea() {
           <Route path="games/add" element={<AddGame />} />
           <Route path="games/:g/:c" element={<ServicePage />} />
           <Route path="messages" element={<Messages />} />
-          <Route path="alerts" element={<ComingSoon title="Alerts" text="Telegram and Discord alerts arrive with the worker in phase 4." />} />
+          <Route path="alerts" element={<Alerts />} />
           <Route path="limits" element={<UserLimits />} />
           <Route path="account" element={<Account />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
