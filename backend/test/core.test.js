@@ -9,11 +9,13 @@ import path from 'node:path';
 
 const core = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../core');
 const source = JSON.parse(readFileSync(path.join(core, 'SOURCE.json'), 'utf8'));
+// Line endings are ignored (a Windows checkout may turn LF into CRLF); any real edit still changes the hash.
+const sha = (file) => createHash('sha256').update(readFileSync(file, 'utf8').replace(/\r\n/g, '\n')).digest('hex');
 const node = (args, env = {}) => execFileSync(process.execPath, args, { cwd: core, env: { ...process.env, ...env }, encoding: 'utf8' });
 
 test('core files are byte-for-byte the extension files (hash check)', () => {
   for (const [file, hash] of Object.entries(source.files)) {
-    assert.equal(createHash('sha256').update(readFileSync(path.join(core, file))).digest('hex'), hash, `${file} was changed`);
+    assert.equal(sha(path.join(core, file)), hash, `${file} was changed`);
   }
   for (const [file, hash] of Object.entries(source.releaseIntegrity)) assert.equal(source.files[file], hash, `${file} differs from the released extension`);
 });
