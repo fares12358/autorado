@@ -1,9 +1,11 @@
 // The signed-in website, laid out like the extension's options page:
 // top bar (brand, mode switch), black side menu in groups, Save bar at the bottom while there are unsaved changes.
 import { useEffect, useState } from 'react';
-import { api } from '../../api/client.js';
+import { api, errorCode } from '../../api/client.js';
+import toast from 'react-hot-toast';
+import { messageFor } from '../../lib/messages.js';
 import { NavLink, Outlet } from 'react-router-dom';
-import { FiActivity, FiBell, FiGrid, FiHome, FiKey, FiLogOut, FiMenu, FiMessageSquare, FiPlay, FiDownload, FiTag, FiUser, FiX } from 'react-icons/fi';
+import { FiActivity, FiBell, FiGrid, FiHome, FiKey, FiLogOut, FiMenu, FiMessageSquare, FiPlay, FiDownload, FiTag, FiTrendingUp, FiUser, FiX } from 'react-icons/fi';
 import { Logo, Badge, Button, Modal, Seg } from '../ui/index.js';
 import { userAuth } from '../../auth/makeAuth.jsx';
 import { useBot } from '../../settings/SettingsContext.jsx';
@@ -16,7 +18,7 @@ function PricingSwitch({ kind, label }) {
   const [ask, setAsk] = useState(false);
   const load = () => api.get(`/api/me/pricing/${kind}`).then((r) => setMode(r.data.config.mode)).catch(() => {});
   useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t); }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
-  const put = (m) => api.put(`/api/me/pricing/${kind}/mode`, { mode: m }).then((r) => setMode(r.data.config.mode)).catch(() => load());
+  const put = (m) => api.put(`/api/me/pricing/${kind}/mode`, { mode: m }).then((r) => setMode(r.data.config.mode)).catch((e) => { toast.error(messageFor(errorCode(e))); load(); });
   if (!mode) return null;
   return (
     <div className="flex items-center gap-2"><span className="text-sm text-mut">{label}</span>
@@ -45,9 +47,11 @@ export function BotShell() {
       { to: '/dashboard/games', label: 'Boost games', icon: FiGrid, badge: needPrices },
       { to: '/dashboard/messages', label: 'Messages', icon: FiMessageSquare },
     ] },
-    ...(perm.items ? [{ title: 'Items', items: [{ to: '/dashboard/items', label: 'My items', icon: FiTag }] }] : []),
-    ...(perm.topups ? [{ title: 'Top-ups', items: [{ to: '/dashboard/topups', label: 'My top-ups', icon: FiTag }] }] : []),
-    ...(perm.importer ? [{ title: 'Importer', items: [{ to: '/dashboard/importer', label: 'Item importer', icon: FiDownload }] }] : []),
+    ...(perm.items || perm.importer ? [{ title: 'Items', items: [
+      ...(perm.items ? [{ to: '/dashboard/items', label: 'My items', icon: FiTag, end: true }, { to: '/dashboard/items/pricing', label: 'Auto pricing', icon: FiTrendingUp }] : []),
+      ...(perm.importer ? [{ to: '/dashboard/importer', label: 'Item importer', icon: FiDownload }] : []),
+    ] }] : []),
+    ...(perm.topups ? [{ title: 'Top-ups', items: [{ to: '/dashboard/topups', label: 'My top-ups', icon: FiTag, end: true }, { to: '/dashboard/topups/pricing', label: 'Auto pricing', icon: FiTrendingUp }] }] : []),
     { title: 'General', items: [
       { to: '/dashboard/account', label: 'Account', icon: FiUser },
       { to: '/dashboard/alerts', label: 'Alerts', icon: FiBell },

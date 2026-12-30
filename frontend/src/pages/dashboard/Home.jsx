@@ -46,7 +46,7 @@ function PricingHero({ kind, title, word, data, to }) {
       text={locked ? `Auto pricing cannot run: ${locked}.` : mode === 'live' ? 'Follows the first listed seller and changes your real prices.' : `${title === 'Items' ? 'Item' : 'Top-up'} prices stay as they are.`}
       note={data?.status?.halt ? 'Stopped by itself: ' + data.status.halt.why : ''}
       figs={[[data?.listedAt ? list.length : '–', data?.listedAt ? `${word}, ${list.filter((x) => /active/i.test(x.state)).length} active` : `${word}, not loaded`], [auto, 'on auto pricing', true], [today, 'price changes today']]}
-      to={`${to}?tab=auto`} go="Open Auto pricing" />
+      to={`${to}/pricing`} go="Open Auto pricing" />
   );
 }
 

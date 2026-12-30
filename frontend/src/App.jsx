@@ -38,9 +38,11 @@ function DashboardArea() {
           <Route path="games" element={<BoostGames />} />
           <Route path="games/add" element={<AddGame />} />
           <Route path="games/:g/:c" element={<ServicePage />} />
-          <Route path="items" element={<PricingPage kind="items" />} />
+          <Route path="items" element={<PricingPage kind="items" view="list" />} />
+          <Route path="items/pricing" element={<PricingPage kind="items" view="auto" />} />
           <Route path="importer" element={<Importer />} />
-          <Route path="topups" element={<PricingPage kind="topups" />} />
+          <Route path="topups" element={<PricingPage kind="topups" view="list" />} />
+          <Route path="topups/pricing" element={<PricingPage kind="topups" view="auto" />} />
           <Route path="messages" element={<Messages />} />
           <Route path="alerts" element={<Alerts />} />
           <Route path="activity" element={<Activity />} />

@@ -28,6 +28,7 @@ export default function Importer() {
   const [rule, setRule] = useState({ mode: 'pct', value: '', round: '' });
   const [qty, setQty] = useState('');
   const [askFirst, setAskFirst] = useState(false);
+  const [tab, setTab] = useState('review');
 
   const poll = useCallback(async () => { try { const { data } = await api.get(`${URL_}/queue`); setQueue(data.queue); setLog(data.log); setState(data.state); } catch (e) { setErr(messageFor(errorCode(e))); } }, []);
   useEffect(() => { poll(); const t = setInterval(poll, 4000); return () => clearInterval(t); }, [poll]);
@@ -68,7 +69,7 @@ export default function Importer() {
     const send = chosen.filter((r) => !r.blocked && !r.dup);
     if (!send.length) return setErr('Nothing to publish: the selected items have problems or are already in your store.');
     const d = await run('publish', () => api.post(`${URL_}/publish`, { rows: send.map((r) => ({ id: r.id, item: r })), confirmedFirst: confirmed }));
-    if (d) { setNote(`Publishing ${d.count} item(s), one every 20 seconds.`); poll(); }
+    if (d) { setNote(`Publishing ${d.count} item(s), one every 20 seconds.`); poll(); setTab('published'); }
   };
   const control = async (action, id) => { await run('control', () => api.post(`${URL_}/control`, { action, id })); poll(); };
 
@@ -85,18 +86,25 @@ export default function Importer() {
       {note && <Toast tone="ok">{note}</Toast>}
 
       <section className="grid gap-3 rounded-xl border border-line bg-card p-4">
-        <b>1. Read a seller's shop</b>
+        <b>Read a seller's shop</b>
         <div className="flex flex-wrap gap-2">
-          <Input className="min-w-72 flex-1" placeholder="https://www.eldorado.gg/users/NAME/shop/CustomItem or just the name" value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Seller shop link" />
+          <Input className="min-w-72 flex-1 basis-1/2" placeholder="https://www.eldorado.gg/users/NAME/shop/CustomItem or just the name" value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Seller shop link" />
           <Button variant="primary" onClick={read} disabled={!url.trim() || busy === 'read'}>{busy === 'read' ? 'Reading…' : 'Read items'}</Button>
         </div>
         {info?.seller && <p className="text-sm text-mut">{info.seller.name}: {rows.length} items ({(info.games || []).map((g) => `${g.name} ${g.count}`).join(', ')}). {info.note}</p>}
       </section>
 
-      {rows.length > 0 && (
+      <div role="tablist" aria-label="Importer sections" className="flex flex-wrap gap-1 border-b border-line">
+        {[['review', 'Review', rows.length], ['published', 'Published', (sum.done || 0) + (sum.queued || 0) + (sum.sending || 0) + (sum.failed || 0) + (sum.unsure || 0)]].map(([k, t, n]) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`cursor-pointer border-b-2 px-4 py-2 text-sm ${tab === k ? 'border-acc font-semibold' : 'border-transparent text-mut'}`}>{t}{n ? <span className="ms-2 rounded-full bg-card2 px-2 text-xs">{n}</span> : null}</button>
+        ))}
+      </div>
+      {tab === 'review' && !rows.length && <p className="rounded-xl border border-dashed border-line p-8 text-center text-mut">Nothing to review yet. Paste a seller's shop link above and press “Read items”. Items you read show here, then you change them and publish.</p>}
+
+      {tab === 'review' && rows.length > 0 && (
         <section className="grid gap-3">
           <div className="grid gap-3 rounded-xl border border-line bg-card p-4">
-            <b>2. Change many at once <small className="font-normal text-mut">({chosen.length} selected)</small></b>
+            <b>Change many at once <small className="font-normal text-mut">({chosen.length} selected)</small></b>
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <Seg label="Price rule" value={rule.mode} onChange={(m) => setRule({ ...rule, mode: m })} options={MODES} />
               <input aria-label="Price value" inputMode="decimal" className="min-h-9 w-24 rounded-lg border border-line bg-surface px-2" value={rule.value} onChange={(e) => setRule({ ...rule, value: e.target.value })} />
@@ -132,9 +140,10 @@ export default function Importer() {
         </section>
       )}
 
-      {(queue.rows.length > 0 || log.length > 0) && (
+      {tab === 'published' && !(queue.rows.length > 0 || log.length > 0) && <p className="rounded-xl border border-dashed border-line p-8 text-center text-mut">Nothing published yet. Items you publish from Review show here with their result.</p>}
+      {tab === 'published' && (queue.rows.length > 0 || log.length > 0) && (
         <section className="grid gap-3 rounded-xl border border-line bg-card p-4">
-          <b>3. Publishing</b>
+          <b>Published items</b>
           <p className="text-sm text-mut">{['queued', 'sending', 'done', 'failed', 'unsure'].map((k) => `${STATUS[k][0]} ${sum[k] || 0}`).join(' · ')}</p>
           {queue.stopped && <Alert tone="info">{queue.stopped}</Alert>}
           <div className="flex flex-wrap gap-2">
