@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { Alert, Badge, Button, Card, Input, PasswordInput, Select, Toggle } from '../../components/ui/index.js';
+import { BotBadges } from './Bots.jsx';
 import { PageTitle } from '../../components/layout/PageTitle.jsx';
 import { adminAuth } from '../../auth/makeAuth.jsx';
 import { fmtDay, useAction, useFetch } from '../../lib/hooks.js';
@@ -107,7 +108,8 @@ function UserForm({ id, data, defaults, canWrite, onDone }) {
               <div className="flex justify-between"><span className="text-mut">Status</span><Badge tone={user.status === 'active' ? 'ok' : user.status === 'banned' ? 'err' : 'idle'}>{user.status}</Badge></div>
               <div className="flex justify-between"><span className="text-mut">Store</span><b>{setup.store?.name || (setup.pendingClaim ? `${setup.pendingClaim.storeName} (waiting)` : '—')}</b></div>
               <div className="flex justify-between"><span className="text-mut">Eldorado keys</span><span>{setup.credentials ? setup.credentials.status : 'none'}</span></div>
-              <div className="flex justify-between"><span className="text-mut">Bot</span><span>{data.bot.mode === 'live' ? 'Live' : 'Off'}{data.bot.games.length ? `, ${data.bot.games.join(', ')}` : ''}</span></div>
+              <div className="flex items-center justify-between gap-2"><span className="text-mut">Bots</span><BotBadges bots={data.bots} /></div>
+              {data.bot.games.length > 0 && <div className="flex justify-between gap-2"><span className="text-mut">Boost games</span><span className="text-end">{data.bot.games.join(', ')}</span></div>}
             </div>
           </Card>
         )}
