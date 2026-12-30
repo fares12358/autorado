@@ -109,7 +109,7 @@ export async function botStatus(store, userId, now = Date.now()) {
     lastCheckAt: st.lastCheckAt || null,
     backoffUntil: st.backoffUntil && st.backoffUntil > now ? st.backoffUntil : null,
     waitingChats: Object.keys(st.pendingChats || {}).length,
-    today: { offers: today.filter(sent).length, skipped: today.filter((l) => l.action !== 'offer').length, errors: logs.filter((l) => l.kind === 'error' && l.ts >= startOfDay(now)).length },
+    today: { requests: today.length, offers: today.filter(sent).length, skipped: today.filter((l) => l.action !== 'offer').length, errors: logs.filter((l) => l.kind === 'error' && l.ts >= startOfDay(now)).length },
     recent: logs.filter((l) => l.kind === 'request' && sent(l)).slice(0, 5).map((l) => ({ ts: l.ts, game: l.gameName || l.game, category: l.category, buyer: l.buyer, price: l.price, delivery: l.delivery })),
   };
 }
