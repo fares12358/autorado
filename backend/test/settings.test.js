@@ -98,3 +98,41 @@ test('Test a request runs the real offer code on the unsaved settings', async ()
   assert.equal((await c.post('/api/me/test', { settings: S, g: '99999', c: '1', values })).status, 400);
   assert.equal((await c.post('/api/me/test', { settings: S, g: '17', c: svc.c })).status, 400);
 });
+
+// A file shaped like the Chrome extension's export (0.30.0): the whole boost settings object, plus things that must not come across.
+test('importing an extension export: keeps games and prices, drops secrets and unknown games, never turns Live on', async () => {
+  const { c, user } = await registerUser(app, 'imp1@example.com');
+  await app.store.update('users', { id: user.id }, { permissions: { ...user.permissions, boost: true, games: ['17', '32'] } }); // Valorant (32) allowed, Call of Duty (35) not
+  const def = (await c.get('/api/me/settings')).body.settings;
+  const lol = structuredClone(def.games['17']);
+  lol.enabled = true;
+  const file = {
+    ...def, mode: 'live', pricesReviewed: true, message: 'Hello from the extension', pollSeconds: 20, testBuyer: '', maxOffersPerDay: 7,
+    games: { '17': lol, '35': { enabled: true, name: 'Call of Duty', categories: {} }, '32': { enabled: true, name: 'Valorant', categories: {} }, '99999': { enabled: true, name: 'Made Up Game', categories: {} } },
+    tg: { token: '123:SECRET', chatId: '1' }, creds: { clientId: 'x', clientSecret: 'y' }, auth: { session: 's' }, enabled: true, chatMemory: 'buyer', futureThing: { a: 1 },
+  };
+  const r = await c.post('/api/me/settings/import', { settings: file });
+  assert.equal(r.status, 200);
+  const s = r.body.settings;
+  assert.equal(s.mode, 'off');                         // never Live by itself
+  assert.equal(s.pricesReviewed, false);               // must be checked again
+  assert.equal(s.message, 'Hello from the extension');
+  assert.equal(s.pollSeconds, 20);
+  assert.equal(s.maxOffersPerDay, 7);
+  assert.deepEqual(Object.keys(s.games).sort(), ['17', '32']);
+  assert.deepEqual(r.body.skipped, { notAllowed: ['Call of Duty'], unknown: ['Made Up Game'] });
+  for (const k of ['tg', 'creds', 'auth', 'futureThing', 'enabled', 'chatMemory']) assert.equal(k in s, false, k);
+  assert.equal(JSON.stringify(s).includes('SECRET'), false);
+  assert.equal((await c.get('/api/me/settings')).body.settings.mode, 'off');
+});
+
+test('importing an old extension file (preview mode, enabled flag) and a nonsense file', async () => {
+  const { c } = await registerUser(app, 'imp2@example.com');
+  const old = { enabled: true, mode: 'preview', message: 'old', games: { '17': { enabled: true, name: 'League of Legends', categories: {} } } };
+  const r = await c.post('/api/me/settings/import', { settings: old });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.settings.mode, 'off');
+  assert.equal(r.body.settings.message, 'old');
+  assert.equal((await c.post('/api/me/settings/import', { settings: { hello: 1 } })).status, 400);
+  assert.equal((await c.post('/api/me/settings/import', { settings: [1] })).status, 400);
+});

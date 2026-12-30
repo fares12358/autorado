@@ -92,17 +92,25 @@ export function catalog(user) {
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-// Backup: replace settings with an exported file. The bot goes Off and prices must be reviewed again.
-// Games this account may not use are left out.
+// Backup: replace settings with an exported file (the website's own, or the Chrome extension's: same shape).
+// The bot goes Off and prices must be reviewed again. Only the settings the bot knows are kept (anything else in the file,
+// such as keys or tokens, is dropped). Games this account may not use, and games the bot has no request forms for, are left out and reported.
 export async function importSettings(store, user, incoming) {
   if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming) || (!incoming.games && !incoming.pricing && !incoming.message && !incoming.mode)) throw bad('not_settings_file');
   if (JSON.stringify(incoming).length > MAX_BYTES) throw bad('settings_too_big');
-  const next = R.mergeSettings(incoming);
-  for (const id of Object.keys(next.games || {})) if (!gameAllowed(user, id)) delete next.games[id];
+  const merged = R.mergeSettings(incoming);
+  const next = {};
+  for (const k of Object.keys(R.DEFAULT_SETTINGS)) next[k] = merged[k];
+  const known = new Set(catalog(user).map((g) => g.id));
+  const skipped = { notAllowed: [], unknown: [] };
+  for (const [id, g] of Object.entries(next.games || {})) {
+    const name = (g && g.name) || id;
+    if (!known.has(String(id))) { skipped.unknown.push(name); delete next.games[id]; } else if (!gameAllowed(user, id)) { skipped.notAllowed.push(name); delete next.games[id]; }
+  }
   next.mode = 'off';
   next.pricesReviewed = false;
   next.message = String(next.message).slice(0, 500);
-  return write(store, user.id, next);
+  return { ...(await write(store, user.id, next)), skipped };
 }
 
 // Back to the defaults (games, prices, messages). The bot goes Off.
