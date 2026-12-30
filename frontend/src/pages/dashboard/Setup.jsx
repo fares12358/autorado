@@ -4,7 +4,22 @@ import { api } from '../../api/client.js';
 import { Alert, Badge, Button, Card, Input, PasswordInput } from '../../components/ui/index.js';
 import { PageTitle } from '../../components/layout/PageTitle.jsx';
 import { userAuth } from '../../auth/makeAuth.jsx';
-import { fmtDate, useAction } from '../../lib/hooks.js';
+import { fmtDate, useAction, useFetch } from '../../lib/hooks.js';
+
+// What Eldorado's chat limit did to this account: every refusal (429/403) when the bot opened a chat, from the same log as the Limits tab.
+function ChatLimit() {
+  const { data } = useFetch('/api/me/limits');
+  const hits = (data?.events || []).filter((e) => e.section === 'chat');
+  const last = hits[0];
+  const wait = Math.max(0, ...hits.map((e) => e.waitedS || 0));
+  return (
+    <Card title="Eldorado chat limit" className="lg:col-span-2">
+      <p className="mb-2 text-sm text-mut">Eldorado limits how fast new chats can be opened. When it says "too many", the bot waits 60 seconds and tries again. Nothing is lost.</p>
+      {!data ? <p className="text-mut">Loading…</p> : !hits.length ? <p>No chat limit hit yet.</p>
+        : <p><b>{hits.length}</b> refusal{hits.length === 1 ? '' : 's'} so far. Last one: {fmtDate(last.at)}. The bot waited {wait} seconds each time. See Activity, Limits for the full list.</p>}
+    </Card>
+  );
+}
 
 function Backup() {
   const bot = useBot();
@@ -96,6 +111,7 @@ export default function Setup() {
           </form>
           <p className="mt-4 text-xs text-mut">We read your store name from Eldorado with these keys. One Eldorado store can belong to one account only.</p>
         </Card>
+        <ChatLimit />
         <Backup />
       </div>
     </>
