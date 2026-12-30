@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Toast } from '../../components/ui/Toast.jsx';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
-import { Alert, Badge, Button, Card, Input, Modal, Toggle } from '../../components/ui/index.js';
+import { Alert, Badge, Button, Card, Input, PasswordInput, Select, Toggle } from '../../components/ui/index.js';
 import { PageTitle } from '../../components/layout/PageTitle.jsx';
 import { adminAuth } from '../../auth/makeAuth.jsx';
 import { fmtDay, useAction, useFetch } from '../../lib/hooks.js';
@@ -10,18 +10,21 @@ import { can } from './AdminLayout.jsx';
 const toDateInput = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '');
 const fromDateInput = (v) => (v ? new Date(v + 'T23:59:59Z').toISOString() : null);
 
+const AREAS = [['boost', 'Boost'], ['items', 'Items'], ['topups', 'Top-ups'], ['importer', 'Importer']];
+
 export function PermissionsEditor({ value, onChange }) {
   const { data } = useFetch('/api/admin/games');
   const [q, setQ] = useState('');
+  const [area, setArea] = useState('');
   const all = value.games.includes('*');
   const norm = value.games.map((g) => (g === 'lol' ? '17' : g)); // "lol" is the old name for 17
   const has = (id) => norm.includes(id);
   const toggle = (id) => onChange({ ...value, games: has(id) ? norm.filter((g) => g !== id) : [...norm, id] });
-  const list = (data?.games || []).filter((g) => !q || g.name.toLowerCase().includes(q.toLowerCase()));
+  const list = (data?.games || []).filter((g) => (!q || g.name.toLowerCase().includes(q.toLowerCase())) && (!area || g[area]));
   return (
     <div className="grid gap-3">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {[['boost', 'Boosting'], ['items', 'Items'], ['topups', 'Top-ups'], ['importer', 'Importer']].map(([k, name]) => (
+        {AREAS.map(([k, name]) => (
           <Toggle key={k} label={name} checked={!!value[k]} onChange={(v) => onChange({ ...value, [k]: v })} />
         ))}
       </div>
@@ -34,12 +37,22 @@ export function PermissionsEditor({ value, onChange }) {
       <Toggle label="All games" checked={all} onChange={(v) => onChange({ ...value, games: v ? ['*'] : [] })} />
       {!all && (
         <div className="grid gap-2">
-          <Input placeholder="Search games" value={q} onChange={(e) => setQ(e.target.value)} />
-          <div className="flex max-h-56 flex-wrap gap-2 overflow-y-auto">
+          <div className="flex flex-wrap gap-2">
+            <div className="min-w-48 flex-1"><Input placeholder="Search games" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+            <Select value={area} onChange={(e) => setArea(e.target.value)} aria-label="Show games of">
+              <option value="">All areas</option>
+              {AREAS.map(([k, name]) => <option key={k} value={k}>{name} games</option>)}
+            </Select>
+          </div>
+          <div className="grid max-h-72 gap-1 overflow-y-auto rounded-lg border border-line p-1">
             {list.map((g) => (
               <button type="button" key={g.id} aria-pressed={has(g.id)} onClick={() => toggle(g.id)}
-                className={`rounded-full border px-3 py-1 text-sm ${has(g.id) ? 'border-ink bg-ink text-white' : 'border-line bg-surface text-ink'}`}>{g.name}</button>
+                className={`flex flex-wrap items-center justify-between gap-2 rounded-md px-3 py-1.5 text-start text-sm ${has(g.id) ? 'bg-ink text-white' : 'hover:bg-card2'}`}>
+                <span>{g.name}</span>
+                <span className="flex gap-1">{AREAS.filter(([k]) => g[k]).map(([k, name]) => <span key={k} className={`rounded-full px-2 text-[11px] ${has(g.id) ? 'bg-white/20' : 'bg-card2 text-mut'}`}>{name}</span>)}</span>
+              </button>
             ))}
+            {!list.length && <p className="p-2 text-sm text-mut">No game matches.</p>}
           </div>
           <span className="text-xs text-mut">{value.games.length} selected</span>
         </div>
@@ -82,9 +95,9 @@ function EditUser({ user, onClose, onSaved, canWrite }) {
       {canWrite && <div className="flex flex-wrap items-center gap-2 text-sm"><span className="text-mut">Extend paid time:</span>
         <Button size="sm" onClick={() => extend(30)}>+30 days</Button><Button size="sm" onClick={() => extend(365)}>+1 year</Button>
         <Button size="sm" onClick={() => setSub('2099-12-31')}>Permanent</Button><Button size="sm" onClick={() => setSub('')}>Clear</Button></div>}
-      {done && <Toast tone="ok">{done}</Toast>}
-      <Toast tone="error">{logout.error}</Toast>
-      <Toast tone="error">{save.error}</Toast>
+      {done && <Alert tone="ok">{done}</Alert>}
+      <Alert tone="error">{logout.error}</Alert>
+      <Alert tone="error">{save.error}</Alert>
       {canWrite && (
         <div className="flex flex-wrap justify-between gap-2">
           <div className="flex gap-2"><Button variant="danger" onClick={() => save.run({ status: user.status === 'banned' ? 'active' : 'banned' })}>{user.status === 'banned' ? 'Unblock' : 'Block account'}</Button><Button loading={logout.loading} onClick={() => logout.run()}>Sign out everywhere</Button></div>
@@ -105,7 +118,7 @@ export default function Users() {
     <>
       <PageTitle title="Users"><div className="w-full sm:w-64"><Input placeholder="Search email" value={q} onChange={(e) => setQ(e.target.value)} /></div></PageTitle>
       <Card>
-        {error && <Toast tone="error">{error}</Toast>}
+        {error && <Alert tone="error">{error}</Alert>}
         {!loading && !data?.users.length && <p className="text-mut">No users.</p>}
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
