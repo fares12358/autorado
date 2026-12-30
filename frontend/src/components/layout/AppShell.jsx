@@ -33,7 +33,7 @@ export function AppShell({ nav, email, badge, onLogout }) {
             <button onClick={onLogout} className="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm hover:border-acc-t cursor-pointer"><FiLogOut /> Sign out</button>
           </div>
         </header>
-        <main className="mx-auto max-w-5xl p-4 md:p-6"><Outlet /></main>
+        <main className="w-full p-4 md:p-6"><Outlet /></main>
       </div>
     </div>
   );

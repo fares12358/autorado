@@ -20,7 +20,7 @@ function ChangePassword() {
     setCur(''); setNext(''); setAgain(''); setDone(true);
   });
   return (
-    <Card title="Change password" className="max-w-lg">
+    <Card title="Change password">
       <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); setDone(false); if (next !== again) { act.setError('The two new passwords are not the same.'); return; } act.run(); }}>
         <PasswordInput label="Current password" required value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" />
         <PasswordInput label="New password" required value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" hint="At least 8 characters." />
@@ -45,7 +45,7 @@ export default function Account() {
     <>
       <PageTitle title="Account" />
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Profile" className="max-w-lg">
+        <Card title="Profile">
           <div className="grid gap-4">
             <Field label="Email"><div>{account.email}</div></Field>
             <Field label="Language">
@@ -55,7 +55,7 @@ export default function Account() {
             </Field>
           </div>
         </Card>
-        <Card title="Subscription" className="max-w-lg">
+        <Card title="Subscription">
           <div className="grid gap-3 text-sm">
             <div className="flex items-center justify-between"><span className="text-mut">Status</span><Badge tone={tone}>{label}</Badge></div>
             <div className="flex items-center justify-between"><span className="text-mut">Ends</span><span>{end ? fmtDate(end) : '—'}</span></div>
@@ -64,7 +64,7 @@ export default function Account() {
             {access.state !== 'expired' && left != null && left <= 7 && <Alert tone="info">Your access ends soon.</Alert>}
           </div>
         </Card>
-        <Card title="What you can use" className="max-w-lg">
+        <Card title="What you can use">
           <ul className="grid gap-2 text-sm">
             {SECTIONS.map(([k, name]) => (
               <li key={k} className="flex items-center justify-between"><span>{name}</span>
