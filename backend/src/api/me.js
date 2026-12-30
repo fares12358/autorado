@@ -7,6 +7,7 @@ import { publicUser } from './present.js';
 import { credentialStatus, submitCredentials, removeCredentials } from '../services/stores.js';
 import { listLimitEvents } from '../services/limits.js';
 import R from '../../core/src/rules.js';
+import { createImporterService } from '../importer/service.js';
 import { createItemsService, KINDS } from '../items/service.js';
 import { sectionAllowed } from '../services/permissions.js';
 import { botStatus, clearActivity, clearLogs, listActivity, listLogs, resetStart } from '../services/activity.js';
@@ -108,6 +109,18 @@ export function meRouter(ctx) {
   r.post('/pricing/:kind/refresh', async (req, res) => { const k = kindOf(req); const out = await items.refresh(req.user.id, k); res.json({ result: out, ...(await items.view(req.user.id, k)) }); });
   r.post('/pricing/:kind/op', async (req, res) => { const k = kindOf(req); const out = await items.op(req.user.id, k, req.body.action, req.body.ids); res.json({ result: out, ...(await items.view(req.user.id, k)) }); });
   r.delete('/pricing/:kind/log', async (req, res) => { const k = kindOf(req); await items.clearLog(req.user.id, k); res.json(await items.view(req.user.id, k)); });
+
+  // ---- item importer (the engine is the extension's own code, see src/importer/) ----
+  const imp = new Proxy({}, { get: (_t, name) => (...a) => (ctx.importer || (ctx.importer = createImporterService(ctx)))[name](...a) });
+  const impOk = (req) => { if (!sectionAllowed(req.user, 'importer')) throw forbidden('section_not_allowed'); return req.user.id; };
+  r.get('/importer', async (req, res) => res.json(await imp.state(impOk(req))));
+  r.get('/importer/queue', async (req, res) => { const u = impOk(req); res.json({ queue: await imp.queue(u), log: await imp.log(u), state: await imp.state(u) }); });
+  r.post('/importer/read', async (req, res) => res.json(await imp.read(impOk(req), req.body.url)));
+  r.post('/importer/libraries', async (req, res) => res.json(await imp.libraries(impOk(req), req.body.gameIds)));
+  r.post('/importer/prepare', async (req, res) => res.json(await imp.prepare(impOk(req), req.body || {})));
+  r.post('/importer/own', async (req, res) => res.json(await imp.own(impOk(req))));
+  r.post('/importer/publish', async (req, res) => res.json(await imp.publish(impOk(req), req.body.rows, req.body.confirmedFirst)));
+  r.post('/importer/control', async (req, res) => res.json(await imp.control(impOk(req), String(req.body.action || ''), req.body.id)));
 
   r.get('/bot-status', async (req, res) => res.json({ mode: (await loadSettings(store, req.user.id)).settings.mode, ...(await botStatus(store, req.user.id)) }));
 

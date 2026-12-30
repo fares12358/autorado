@@ -2,7 +2,7 @@
 // top bar (brand, mode switch), black side menu in groups, Save bar at the bottom while there are unsaved changes.
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { FiActivity, FiBell, FiGrid, FiHome, FiKey, FiLogOut, FiMenu, FiMessageSquare, FiPlay, FiTag, FiUser, FiX } from 'react-icons/fi';
+import { FiActivity, FiBell, FiGrid, FiHome, FiKey, FiLogOut, FiMenu, FiMessageSquare, FiPlay, FiDownload, FiTag, FiUser, FiX } from 'react-icons/fi';
 import { Logo, Badge, Button, Modal, Seg } from '../ui/index.js';
 import { userAuth } from '../../auth/makeAuth.jsx';
 import { useBot } from '../../settings/SettingsContext.jsx';
@@ -27,6 +27,7 @@ export function BotShell() {
     ] },
     ...(perm.items ? [{ title: 'Items', items: [{ to: '/dashboard/items', label: 'My items', icon: FiTag }] }] : []),
     ...(perm.topups ? [{ title: 'Top-ups', items: [{ to: '/dashboard/topups', label: 'My top-ups', icon: FiTag }] }] : []),
+    ...(perm.importer ? [{ title: 'Importer', items: [{ to: '/dashboard/importer', label: 'Item importer', icon: FiDownload }] }] : []),
     { title: 'General', items: [
       { to: '/dashboard/account', label: 'Account', icon: FiUser },
       { to: '/dashboard/alerts', label: 'Alerts', icon: FiBell },
