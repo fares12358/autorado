@@ -52,9 +52,22 @@ test('token: sent as JSON, no cookie, no XSRF header; reads work with Bearer onl
   for (const r of seen.slice(1)) { assert.equal(r.auth, `Bearer ${t.accessToken}`); assert.equal(r.cookie, undefined); assert.equal(r.xsrf, undefined); assert.equal(r.method, 'GET'); }
 });
 
-test('the client has no write methods other than the token call', () => {
+test('the client has exactly three writes (offer, open chat, chat token is a read) and they use the right paths with the Bearer token only', async () => {
   const c = createEldoradoClient({ base });
-  assert.deepEqual(Object.keys(c).sort(), ['get', 'getRequest', 'getRequestDetails', 'getToken', 'listReceivedRequests']);
+  assert.deepEqual(Object.keys(c).sort(), ['createConversation', 'createOffer', 'get', 'getChatToken', 'getRequest', 'getRequestDetails', 'getToken', 'listReceivedRequests']);
+  const seen = [];
+  const f = async (url, o) => { seen.push([o.method, url.replace(/^https?:\/\/[^/]+/, ''), o.headers.Authorization, Object.keys(o.headers).sort().join(','), o.body]); return new Response(JSON.stringify({ id: 'o1', talkJsConversationId: 'c1', token: 't' }), { status: 201, headers: { 'content-type': 'application/json' } }); };
+  const w = createEldoradoClient({ base, fetchImpl: f });
+  await w.createOffer('TOK', { boostingRequestId: 'r1' });
+  await w.createConversation('TOK', 'r1');
+  await w.getChatToken('TOK');
+  assert.deepEqual(seen[0].slice(0, 3), ['POST', '/api/boostingOffers', 'Bearer TOK']);
+  assert.equal(seen[0][4], JSON.stringify({ details: { boostingRequestId: 'r1' } }));
+  assert.deepEqual(seen[1].slice(0, 3), ['POST', '/api/boostingOffers/boostingRequests/r1/createConversationForSeller', 'Bearer TOK']);
+  assert.deepEqual(seen[2].slice(0, 3), ['GET', '/api/v1/conversations/me/conversations/auth-token', 'Bearer TOK']);
+  assert.ok(seen.every((x) => !/cookie|xsrf/i.test(x[3]))); // seller token only, no cookie, no XSRF header
+  const bad = createEldoradoClient({ base, fetchImpl: async () => new Response(JSON.stringify({ message: 'Price too low' }), { status: 400, headers: { 'content-type': 'application/json' } }) });
+  await assert.rejects(bad.createOffer('TOK', {}), (e) => e.status === 400 && e.detail === 'Price too low');
 });
 
 test('wrong keys, 429 (with limit event), 403, bot-check page and network errors are told apart; keys never leak', async () => {

@@ -12,6 +12,7 @@ export const UNIQUES = {
   alerts: [['userId']],
   botState: [['userId']],
   chatImages: [['userId', 'key']],
+  offerClaims: [['userId', 'requestId']], // claim before send: one offer and one chat message per request, ever
 };
 export const TTL = { otps: 'expiresAt', refreshTokens: 'expiresAt' };
 

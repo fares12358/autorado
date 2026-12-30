@@ -114,3 +114,24 @@ If the site loads but login says "Cannot reach the server": `VITE_API_URL` was b
 - Discord needs nothing on the server. Each user pastes their own webhook link on the Alerts page.
 - Telegram uses one bot for everybody. Local test: create a bot with @BotFather, put its token in `TELEGRAM_BOT_TOKEN` and its name (without the @) in `TELEGRAM_BOT_USERNAME` in `backend/.env`. Then a user can paste their chat id on the Alerts page and press "Send test message". (Without the webhook below, the user finds their chat id another way, for example from @userinfobot.)
 - The bot answers `/start` with the chat id only when Telegram can reach the API over HTTPS. That is a deploy step, for later: set `TELEGRAM_WEBHOOK_SECRET` to a random string, then tell Telegram once: `https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://<api domain>/api/telegram/webhook&secret_token=<the same secret>`. Never put the token in git.
+
+## The boost engine (phase 4)
+
+What it does: for every account whose bot is **Live**, the server looks at new boosting requests every few seconds (the account's "check every" setting), decides with the same rules as the Chrome extension, sends the offer, opens the chat and sends the chat message (and picture). It uses only the user's Eldorado client id and secret.
+
+Safety rules built in:
+- **Claim before send.** Before an offer or a chat message is sent, a claim row is written (unique per account and request). A crash or a second server can never send the same thing twice. If a crash happens in the middle of a send, that request is never sent again.
+- **First look and going Live again only mark what is open as seen.** Only requests that arrive after that get answered (unless "Requests already open at start" is on).
+- **429 or 403 from Eldorado:** nothing is lost. The account waits 60 s, the event shows on the Activity and admin Limits pages, then the request is tried again (at most 5 times).
+- **Any other error on the offer:** the bot goes Off by itself (if "stop on error" is on), the error is logged and a Telegram/Discord note is sent. That request is not sent again.
+- **Chat:** if the buyer must start the chat, the server never opens it; it waits (up to 2 days) until the buyer opens it. A failed chat is retried 3 times, 60 s apart. The offer stays sent.
+- The bot also goes Off if the access ended, the account is blocked, the keys are rejected, or the store is not approved.
+- **Admin kill switch** on the admin Overview page stops every bot at once.
+
+Turn it on (local, on your own account first):
+1. In `backend/.env` set `ELDORADO_MODE=real` and `WORKER=on`.
+2. Start the server. You should see `[worker] boost engine started`.
+3. On the website: add your keys on Setup, set a **Test buyer** in Boost bot (so only that buyer is answered), set your prices, switch the bot to **Live**.
+4. Watch Boost bot, Logs and Activity.
+
+Not tested against the real Eldorado by this build: everything above was tested with a fake Eldorado and a fake TalkJS. The offer and chat calls use the same endpoints you already tested with the scripts. The picture send (TalkJS `uploadImage`) was never tested live.

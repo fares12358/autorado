@@ -62,3 +62,12 @@ export async function notifyOffer(ctx, userId, offer) {
   if (r.telegramChatId) await ctx.notifier.telegram(r.telegramChatId, formatOffer(offer));
   if (r.discordEnc) await ctx.notifier.discord(decryptJson(ctx.ring, r.discordEnc).url, offerPayload(offer));
 }
+
+// A plain text note (for example "your bot was switched Off"). Never throws.
+export async function notifyText(ctx, userId, text) {
+  const r = await row(ctx.store, userId);
+  if (!r) return;
+  const clean = String(text).slice(0, 1500);
+  if (r.telegramChatId) await ctx.notifier.telegram(r.telegramChatId, clean.replace(/[<>&]/g, ''));
+  if (r.discordEnc) await ctx.notifier.discord(decryptJson(ctx.ring, r.discordEnc).url, { username: 'Autorado', allowed_mentions: { parse: [] }, content: clean });
+}

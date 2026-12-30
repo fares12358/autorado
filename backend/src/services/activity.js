@@ -47,8 +47,13 @@ export async function listLogs(store, userId, q = {}) {
   return { total: all.length, matched: rows.length, counts, games, categories, page, size, entries: rows.slice((page - 1) * size, page * size) };
 }
 export const clearLogs = (store, userId) => store.delete('bootLogs', { userId });
+// Going Live again after Off: what arrived meanwhile is marked as seen, not answered (the worker reads this flag).
+export const markNeedBaseline = (store, userId) => setState(store, userId, { needBaseline: true });
+export const getState = state;
+export const patchState = setState;
+
 // "Reset starting point": the bot forgets which requests it has seen (the worker reads this).
-export const resetStart = (store, userId) => setState(store, userId, { seen: [], seenResetAt: Date.now() });
+export const resetStart = (store, userId) => setState(store, userId, { seen: [], seenResetAt: Date.now(), needBaseline: true });
 
 // ---- Activity page: runs and errors (rate limits and blocks from Eldorado are errors too) ----
 const LIMIT_KIND = { 429: 'rate-limit', 403: 'forbidden' };

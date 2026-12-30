@@ -8,6 +8,7 @@ import { adminUserRow, publicAdmin } from './present.js';
 import { accessState, getDefaults, saveDefaults } from '../services/defaults.js';
 import { approveClaim, rejectClaim, credentialStatus } from '../services/stores.js';
 import { listLimitEvents } from '../services/limits.js';
+import { getKillSwitch, setKillSwitch } from '../worker/index.js';
 import { catalog, loadSettings } from '../services/botSettings.js';
 import { DuplicateKeyError } from '../store/schema.js';
 
@@ -47,6 +48,16 @@ export function adminRouter(ctx) {
   const audit = (req, action, target) => store.insert('audit', { at: new Date(), adminId: req.admin.id, action, target: target ?? null });
 
   r.get('/meta', signedIn, (_req, res) => res.json({ permissions: PERMISSIONS, sections: SECTIONS }));
+
+  // The boost engine: global kill switch. "started" = the server was started with WORKER=on and ELDORADO_MODE=real.
+  const workerInfo = async () => ({ ...(await getKillSwitch(store)), started: !!ctx.worker, lastTickAt: ctx.worker?.status.lastTickAt ?? null, active: ctx.worker?.status.active ?? 0 });
+  r.get('/worker', ...need('settings.read'), async (_req, res) => res.json(await workerInfo()));
+  r.put('/worker', ...need('settings.write'), async (req, res) => {
+    if (typeof req.body.enabled !== 'boolean') throw bad('invalid_value');
+    await setKillSwitch(store, req.body.enabled);
+    await audit(req, req.body.enabled ? 'worker.on' : 'worker.off');
+    res.json(await workerInfo());
+  });
 
   // Numbers for the overview page.
   r.get('/stats', ...need('users.read'), async (_req, res) => {

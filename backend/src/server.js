@@ -6,6 +6,9 @@ import { createNotifier } from './lib/notify.js';
 import { createEldorado } from './eldorado/storeName.js';
 import { loadKeyRing } from './lib/secrets.js';
 import { createApp } from './app.js';
+import { createEldoradoClient } from './eldorado/client.js';
+import { loadTalk } from './eldorado/chat.js';
+import { startWorker } from './worker/index.js';
 import { seedAdmin } from './services/seedAdmin.js';
 
 const cfg = loadConfig();
@@ -13,8 +16,13 @@ const store = await openStore(cfg);
 const ctx = { cfg, store, mailer: createMailer(cfg), eldorado: createEldorado(cfg), ring: loadKeyRing(cfg), notifier: createNotifier(cfg) };
 // Local dev only: the in-memory store starts empty, so ADMIN_EMAIL/ADMIN_PASSWORD create an admin at boot.
 if (store.kind === 'memory' && process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) await seedAdmin(store, cfg, process.env.ADMIN_EMAIL.toLowerCase(), process.env.ADMIN_PASSWORD);
+if (cfg.workerOn) {
+  if (cfg.eldoradoMode !== 'real') console.warn('[worker] WORKER=on needs ELDORADO_MODE=real. The boost engine did NOT start.');
+  else ctx.worker = startWorker(ctx, { createClient: (o) => createEldoradoClient({ base: cfg.eldoradoBase, ...o }), talk: await loadTalk() });
+  if (ctx.worker) console.log('[worker] boost engine started');
+}
 const server = createApp(ctx).listen(cfg.port, () => console.log(`[api] listening on ${cfg.port} (${store.kind} store, eldorado ${cfg.eldoradoMode})`));
 
 for (const sig of ['SIGTERM', 'SIGINT']) {
-  process.on(sig, () => server.close(async () => { await store.close(); process.exit(0); }));
+  process.on(sig, () => server.close(async () => { ctx.worker?.stop(); await store.close(); process.exit(0); }));
 }

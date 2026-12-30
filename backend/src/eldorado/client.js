@@ -1,6 +1,6 @@
-// Eldorado Seller API client (phase 2: READ ONLY).
-// The only POST is the token call. There is deliberately no method that creates an offer, opens a chat or changes
-// anything: those arrive in phase 4 with the worker, and only after fares says so.
+// Eldorado Seller API client.
+// Reads (used since phase 2) and, since phase 4, the three writes the boost worker needs: send an offer, open the chat,
+// get the chat token. Nothing here runs by itself: only the worker calls the writes, and only for a user whose bot is Live.
 //
 // Rules from the tests we ran: seller token only (Bearer), no cookie, no XSRF header. A 429 is not retried here:
 // the caller waits 60 s and the event is reported through onLimit (so it lands in the Limits pages).
@@ -69,6 +69,17 @@ export function createEldoradoClient({ base = DEFAULT_BASE, fetchImpl = fetch, o
     return r.json;
   }
 
+  // A write. One try, never retried here: the worker decides. A non-2xx answer becomes an EldoradoError with Eldorado's own words.
+  async function post(token, path, body) {
+    const r = await send('POST', path, { token, body });
+    if (r.status === 401) throw new EldoradoError('rejected', 401, 'The token was not accepted');
+    if (r.status >= 400) {
+      const detail = scrub(typeof r.json === 'object' && r.json ? (r.json.message || r.json.title || r.json.detail || JSON.stringify(r.json)) : '', [token]).slice(0, 300);
+      throw Object.assign(new EldoradoError(r.status >= 500 ? 'unreachable' : 'http', r.status, `Eldorado answered ${r.status}`), { detail });
+    }
+    return r.json;
+  }
+
   const enc = encodeURIComponent;
   return {
     getToken,
@@ -77,6 +88,10 @@ export function createEldoradoClient({ base = DEFAULT_BASE, fetchImpl = fetch, o
     listReceivedRequests: (token, { pageSize = 20, filter = 'ActiveRequests', gameId, cursorValue } = {}) =>
       get(token, `/api/boostingOffers/me/boostingRequests/received?pageSize=${pageSize}&pageDirection=Next&filter=${enc(filter)}${gameId != null ? `&gameId=${enc(gameId)}` : ''}${cursorValue ? `&cursorValue=${enc(cursorValue)}` : ''}`),
     getRequest: (token, id) => get(token, `/api/boostingOffers/boostingRequests/${enc(id)}`),
+    // Writes (worker only)
+    createOffer: (token, details) => post(token, '/api/boostingOffers', { details }),
+    createConversation: (token, id) => post(token, `/api/boostingOffers/boostingRequests/${enc(id)}/createConversationForSeller`),
+    getChatToken: (token) => get(token, '/api/v1/conversations/me/conversations/auth-token'),
     getRequestDetails: (token, id) => get(token, `/api/boostingOffers/boostingRequests/${enc(id)}/details`),
   };
 }
