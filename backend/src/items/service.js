@@ -93,7 +93,12 @@ export function createItemsService(ctx, { fetchImpl, fetchGiven = !!fetchImpl, n
     const lock = await lockReason(userId, kind);
     const t = now();
     const alive = (b) => (b && b.until > t ? b : null);
+    // When may each auto-priced item be changed again? (the engine's own rule: 3.5 min after its last change, or the end of its own rest)
+    const plog = d[k('itemPriceLog')] || {}, rtm = d[k('itemRuntime')] || {};
+    const priceNext = {};
+    for (const [iid, it] of Object.entries(cfg.items || {})) if (it && it.auto) priceNext[iid] = E.nextPriceAt((plog.calls || {})[iid] || [], (plog.rest || {})[iid], (rtm[iid] || {}).lastChangeAt, cfg, t);
     return {
+      priceNext, nextRun: cfg.mode === 'live' ? (nextAt.get(`${userId}:${kind}`) || null) : null,
       config: cfg, items: cache ? cache.items : [], listedAt: cache ? cache.at : null,
       runtime: d[k('itemRuntime')] || {}, log: (d[k('itemLog')] || []).slice(0, 100),
       status: {
