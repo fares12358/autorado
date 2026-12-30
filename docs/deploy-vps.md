@@ -3,7 +3,7 @@
 Order: clone the repo, set the envs, test Docker, link the domains, Nginx, then SSL. We do this together, one step at a time. After each step, check "You should see" before the next one.
 `$` lines run on the VPS. Nothing here touches the old Vercel backend or the extension: they stay as the fallback.
 
-Server: Ubuntu 24.04, Docker, 1 vCPU, 4 GB RAM. The compose file caps Autorado at about 700 MB RAM and 1 CPU so the 4 other projects stay safe.
+Server: Ubuntu 24.04, Docker, Nginx 1.24 and certbot 2.9 already installed, ufw open on 80/443, 1 vCPU, 4 GB RAM (about 2.7 GB free, the other 8 containers use about 840 MB). The compose file caps Autorado at about 700 MB RAM and 1 CPU so the 4 other projects stay safe.
 
 ## 0. Before you start (5 minutes)
 
@@ -15,7 +15,17 @@ Server: Ubuntu 24.04, Docker, 1 vCPU, 4 GB RAM. The compose file caps Autorado a
    node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"      # encryption key
    ```
    Save the encryption key in a safe place OFF the server. If it is lost, every saved Eldorado key is unreadable.
-4. **Ports.** On the VPS: `$ ss -ltnp | grep -E ':(4000|8080)\b'`. You should see nothing. If a port is used, pick free ones (for example 4310 and 8310) and put them in `API_PORT` / `WEB_PORT` in `.env` and in the Nginx file (step 5).
+4. **Ports.** Checked on your VPS: 4000 and 8080 are free (taken: 80, 443, 22, 3000-3003, 5000-5003). Autorado publishes only on `127.0.0.1:4000` (api) and `127.0.0.1:8080` (web), so nothing is open to the internet except through Nginx. Quick re-check: `$ ss -ltnp | grep -E ':(4000|8080)\b'` prints nothing.
+5. **Optional: 2 GB swap** (the VPS has no swap, and the Docker build can use a lot of RAM). Safe, it does not touch the other projects:
+   ```
+   $ sudo fallocate -l 2G /swapfile
+   $ sudo chmod 600 /swapfile
+   $ sudo mkswap /swapfile
+   $ sudo swapon /swapfile
+   $ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+   $ free -h
+   ```
+   You should see `Swap: 2.0Gi`.
 
 ## 1. Get the code
 
@@ -71,21 +81,28 @@ From your PC: `nslookup autorado.fares-dev.tech` and `nslookup api.autorado.fare
 
 ## 5. Nginx (host)
 
+Nginx 1.24 is already installed and serves your other sites (`default`, `dentos`, `dentos-tech`, `flowmarine`, `flowmarine-dev`, `mvocc`). We only ADD one new file. We do not edit any of those.
+
 ```
 $ sudo cp deploy/nginx/autorado.conf.example /etc/nginx/sites-available/autorado
-$ sudo nano /etc/nginx/sites-available/autorado     # only if you changed the ports
 $ sudo ln -s /etc/nginx/sites-available/autorado /etc/nginx/sites-enabled/autorado
 $ sudo nginx -t
+```
+You should see `syntax is ok` and `test is successful`. **Only if that is true:**
+```
 $ sudo systemctl reload nginx
 ```
-You should see `syntax is ok` and `test is successful`. This does not touch the other projects' sites (it only adds two new names).
+If `nginx -t` shows an error, do NOT reload. Remove our link (`sudo rm /etc/nginx/sites-enabled/autorado`), run `sudo nginx -t` again, and tell us. The ports in the file match the defaults (4000 and 8080); change them only if you changed `API_PORT` / `WEB_PORT`.
+
+Check: `$ curl -s http://api.autorado.fares-dev.tech/api/health` should print `{"ok":true}`.
 
 ## 6. SSL (certbot)
 
 ```
 $ sudo certbot --nginx -d autorado.fares-dev.tech -d api.autorado.fares-dev.tech
 ```
-Choose "redirect to HTTPS". You should see "Congratulations". Renewal is automatic (`sudo certbot renew --dry-run` to prove it).
+Only our two names are listed, so the other sites are not changed. Choose "redirect to HTTPS". You should see "Congratulations".
+Then always test before reloading: `$ sudo nginx -t` (should say `successful`) and, only then, `$ sudo systemctl reload nginx`. Renewal is automatic: `$ sudo certbot renew --dry-run` should end with "all simulated renewals succeeded".
 
 ## 7. First admin
 
@@ -134,7 +151,7 @@ $ cd /opt/apps/autorado && git pull && docker compose up -d --build
 
 - **Code went wrong:** `$ git log --oneline -5`, then `$ git checkout <older commit> && docker compose up -d --build`.
 - **Engine misbehaves:** admin Overview kill switch (instant), or set `WORKER=` blank in `.env` and `$ docker compose up -d`.
-- **Remove everything of Autorado:** `$ docker compose down`, `$ sudo rm /etc/nginx/sites-enabled/autorado && sudo nginx -t && sudo systemctl reload nginx`. Other projects are not touched. DNS stays as is.
+- **Remove everything of Autorado:** `$ docker compose down`, `$ sudo rm /etc/nginx/sites-enabled/autorado`, then `sudo nginx -t`, and only if it says successful `sudo systemctl reload nginx`. Other projects are not touched. DNS stays as is.
 - **Fallback for users:** the old Vercel backend (tag `backend-vercel-0.10.0`) and extension 0.30.0 were never changed, so users can go back to them.
 
 ## Can this server carry 20 stores?
