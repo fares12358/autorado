@@ -14,7 +14,7 @@ export function createApp(ctx) {
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(cors({ origin: ctx.cfg.siteOrigin, credentials: true }));
-  app.use('/api/me/settings', express.json({ limit: '1mb' })); // settings files are bigger than other bodies
+  app.use(['/api/me/settings', '/api/me/test'], express.json({ limit: '1mb' })); // settings files are bigger than other bodies
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
 

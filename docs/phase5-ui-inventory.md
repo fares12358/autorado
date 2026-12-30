@@ -25,7 +25,7 @@ Slice = the pull request that brings it. "Server" = the setting is stored per us
 | Boost bot `#boost` | `/dashboard/boost` | S1 | [x] status cells, How the bot runs (all 8 fields). [ ] Logs tab (S4 Activity) |
 | Boost games `#games` | `/dashboard/games` | S1 | [x] search, All/On/Off filter, game cards, per-type switch, state tag, price range, Edit, remove game |
 | Add a game `#add` | `/dashboard/games/add` | S1 | [x] search, filter, Add, "My game is not here". [ ] "Find games from my account" (needs Eldorado call, S3) |
-| Price page of one request type `#g-<game>-<cat>-price` | `/dashboard/games/:g/:c` | S2 | [ ] see section C |
+| Price page of one request type `#g-<game>-<cat>-price` | `/dashboard/games/:g/:c` | S2 | [x] see section C |
 | Messages `#messages` | `/dashboard/messages` | S1 | [x] offer message, chat message, word buttons, live preview, chat delay. [ ] global chat image, chat limit box (S3) |
 | Alerts `#alerts` | `/dashboard/alerts` | S3 | [ ] Telegram (chat id, Open bot, Save, Test, Remove), Discord (webhook, Save, Test, Remove). Desktop notification: not on a website |
 | Activity `#activity`, Boost logs `#boost-logs` | `/dashboard/limits` now | S4 | [ ] log list, search, game, category, time range, status chips, pager, Refresh, Reset starting point, Clear log; Limits tab (done as page) |
@@ -35,20 +35,19 @@ Slice = the pull request that brings it. "Server" = the setting is stored per us
 | My top-ups, Top-ups Auto pricing | — | phases 8, 9 | permission-gated |
 | Popup (Off/Live, status, open settings) | the top bar | S1 | [x] covered by the top bar |
 
-## C. Price page of a request type (S2)
-Tabs seen in the extension: Prices, Delivery, Messages (own text), Filters, Test a request.
-- [ ] Price tab: one price for every request (flat) or per step; ladder lanes (LoL ranks), list, matrix, range, fill tools ("Set every empty price to", "Set from..to"), curve, copy from another type
-- [ ] Rounding and markup (`roundTo`, `markupPct`, min and max price)
-- [ ] Duo / completion method percent
-- [ ] Extra percent per region / realm / faction / extras
-- [ ] Delivery time (base hours, per unit, min, max) and job size (min, max)
-- [ ] Blocked buyers
-- [ ] Offer message and Chat after the offer (own or global text, image none / global / own)
-- [ ] Price by queue and region; "When Eldorado sends an unknown value"
-- [ ] Special cases (overrides)
-- [ ] Test a request (runs the same `core` code on the server)
+## C. Price page of a request type (S2, route `/dashboard/games/:g/:c`, tabs in the address as `?tab=`)
+- [x] S2 Header: crumb, name, On/Off switch, chips for the other request types of the game (with state dot), five tabs with a summary line under each
+- [x] S2 Price tab: "Work out the price / One fixed price"; fixed price + delivery time; missing-prices warning
+- [x] S2 Editors: lanes (LoL ranks and ladders), list, matrix, level ranges (add, remove, move the end); "Same price for all"; Fill from..to; "Set every empty price"; Raise all by %
+- [x] S2 Adjust: Duo percent, "take current LP off", never less / more than
+- [x] S2 Delivery tab: start hours, hours per unit, Duo longer, shortest, longest
+- [x] S2 Who you accept: region, queue, faction, realm, extras (switch + extra dollars), job size, highest rank, blocked buyers
+- [x] S2 Messages tab: own offer message, chat on/off, own or main text, image choice (the image file itself comes in S3)
+- [x] S2 More tab: rounding, markup, queue and region multipliers, extra percent, unknown value, special cases (JSON)
+- [x] S2 Test a request (server runs the real `core` code on the unsaved settings, receipt lines, price, delivery, skip reason)
+- [ ] later "Copy prices from <type>" (some game forms), yellow route and price curve bars in the editors, own chat image upload (S3)
 
-The server already describes every request type for the website (`GET /api/me/services`, port of the extension's `info()`), so each form is drawn from the server's description.
+The server describes every request type for the website (`GET /api/me/services`, port of the extension's `info()`), and tests a request with `POST /api/me/test`.
 
 ## D. Slices
 1. **S1 (this PR)**: server settings store and API, shell, Home, Boost bot, Boost games, Add game, Messages. Includes the store name fix from `/api/users/me`.

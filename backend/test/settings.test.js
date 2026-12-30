@@ -80,3 +80,19 @@ test('services describe every request type with its price boxes', async () => {
   assert.ok(all.filter((s) => s.g === '0').length === cat.categories.length);
   assert.ok(all.every((s) => s.boxes.length > 0 && JSON.stringify(s).length < 200000));
 });
+
+test('Test a request runs the real offer code on the unsaved settings', async () => {
+  const { c } = await registerUser(app, 's8@example.com');
+  const S = (await c.get('/api/me/settings')).body.settings;
+  const svc = (await c.get('/api/me/services')).body.services.find((s) => s.g === '17' && s.kind === 'lanes');
+  const values = Object.fromEntries(svc.test.map((x) => [x[0], x[2]]));
+  const a = await c.post('/api/me/test', { settings: S, g: '17', c: svc.c, values });
+  assert.equal(a.status, 200);
+  assert.equal(a.body.action, 'offer');
+  assert.ok(a.body.price > 0 && a.body.lines.length >= 1);
+  S.games['17'].categories[svc.c].pricing.markupPct = 100; // not saved, only on screen
+  const b = await c.post('/api/me/test', { settings: S, g: '17', c: svc.c, values });
+  assert.ok(b.body.price > a.body.price);
+  assert.equal((await c.post('/api/me/test', { settings: S, g: '99999', c: '1', values })).status, 400);
+  assert.equal((await c.post('/api/me/test', { settings: S, g: '17', c: svc.c })).status, 400);
+});
