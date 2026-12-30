@@ -2,11 +2,11 @@ import { Card } from '../../components/ui/index.js';
 import { PageTitle } from '../../components/layout/PageTitle.jsx';
 import { fmtDate, useFetch } from '../../lib/hooks.js';
 
-export default function Limits() {
+export default function Limits({ bare }) {
   const { data, loading, error } = useFetch('/api/me/limits');
   return (
     <>
-      <PageTitle title="Limits" />
+      {!bare && <PageTitle title="Limits" />}
       <Card>
         <p className="mb-4 text-sm text-mut">Every time Eldorado slows us down (429) or blocks a call (403) for your account, it appears here.</p>
         {error && <p className="text-err">{error}</p>}

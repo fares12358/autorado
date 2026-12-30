@@ -6,6 +6,7 @@ import { publicUser } from './present.js';
 import { credentialStatus, submitCredentials, removeCredentials } from '../services/stores.js';
 import { listLimitEvents } from '../services/limits.js';
 import R from '../../core/src/rules.js';
+import { clearActivity, clearLogs, listActivity, listLogs, resetStart } from '../services/activity.js';
 import { alertStatus, saveTelegram, saveDiscord, testTelegram, testDiscord } from '../services/alerts.js';
 import { listImages, readImage, removeImage, saveImage } from '../services/chatImages.js';
 import { describeAll, testRequest } from '../services/serviceInfo.js';
@@ -72,6 +73,13 @@ export function meRouter(ctx) {
     if (!img) throw notFound();
     res.set({ 'Content-Type': img.mime, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }).send(Buffer.from(img.data, 'base64'));
   });
+
+  // Boost log and Activity (filled by the worker later).
+  r.get('/logs', async (req, res) => res.json(await listLogs(store, req.user.id, req.query)));
+  r.delete('/logs', async (req, res) => { await clearLogs(store, req.user.id); res.json({ ok: true }); });
+  r.post('/logs/reset-start', async (req, res) => { await resetStart(store, req.user.id); res.json({ ok: true }); });
+  r.get('/activity', async (req, res) => res.json(await listActivity(store, req.user.id, req.query)));
+  r.delete('/activity', async (req, res) => { await clearActivity(store, req.user.id); res.json({ ok: true }); });
 
   r.get('/limits', async (req, res) => res.json({ events: await listLimitEvents(store, { userId: req.user.id }, 100) }));
   return r;

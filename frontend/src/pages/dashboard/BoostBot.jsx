@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { BootLog } from './BootLog.jsx';
 import { Alert, Badge, Card, SetRow, Switch } from '../../components/ui/index.js';
 import { PageTitle } from '../../components/layout/PageTitle.jsx';
 import { useBot } from '../../settings/SettingsContext.jsx';
@@ -18,6 +19,8 @@ export function NumberBox({ value, onChange, unit, label, min = 0 }) {
 
 export default function BoostBot() {
   const bot = useBot();
+  const [qs, setQs] = useSearchParams();
+  const tab = qs.get('tab') === 'logs' ? 'logs' : 'settings';
   const { S, services } = bot;
   const games = Object.entries(S.games).filter(([, g]) => g.enabled);
   const on = games.filter(([, g]) => g.active !== false);
@@ -39,6 +42,12 @@ export default function BoostBot() {
         {cell('Check every', `${Number(S.pollSeconds) || 5} s`, bot.saved.mode === 'off' ? 'The bot is off' : 'When the bot runs')}
         {cell('Offer limit', +S.maxOffersPerDay ? `${S.maxOffersPerDay} a day` : 'None', +S.maxOffersPerHour ? `${S.maxOffersPerHour} an hour` : 'No hourly limit')}
       </dl>
+      <div role="tablist" aria-label="Boost bot sections" className="mb-4 flex gap-2">
+        {[['settings', 'Settings'], ['logs', 'Logs']].map(([k, t]) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setQs(k === 'settings' ? {} : { tab: k })} className={`cursor-pointer rounded-lg border px-3 py-1.5 text-sm ${tab === k ? 'border-acc bg-acc font-semibold text-ink' : 'border-line'}`}>{t}</button>
+        ))}
+      </div>
+      {tab === 'logs' ? <BootLog /> : <>
       <Card title="How the bot runs">
         <SetRow title="Check for new requests every"><NumberBox label="Seconds" unit="seconds" min={1} value={S.pollSeconds} onChange={(v) => bot.set('pollSeconds', v)} /></SetRow>
         <SetRow title="Most offers per hour" help="Empty or 0 means no limit."><NumberBox label="Offers per hour" unit="offers" value={S.maxOffersPerHour} onChange={(v) => bot.set('maxOffersPerHour', v)} /></SetRow>
@@ -53,6 +62,7 @@ export default function BoostBot() {
         <SetRow title="Offer alerts" help="Telegram and Discord."><Link to="/dashboard/alerts" className="rounded-lg border border-line px-3 py-2 text-sm hover:border-acc-t">Open Alerts</Link></SetRow>
       </Card>
       <p className="mt-4"><Badge tone="idle">The bot itself starts working in a later step. Settings you save here are kept on the server.</Badge></p>
+      </>}
     </>
   );
 }

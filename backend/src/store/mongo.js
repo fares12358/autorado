@@ -27,6 +27,7 @@ export async function createMongoStore({ uri, dbName }) {
   }
   await db.collection('limitEvents').createIndex({ at: -1 });
   await db.collection('limitEvents').createIndex({ userId: 1, at: -1 });
+  for (const c of ['bootLogs', 'botRuns', 'botErrors']) await db.collection(c).createIndex({ userId: 1, ts: -1 });
 
   const wrap = async (coll, fn) => {
     try {
