@@ -12,9 +12,9 @@ export function Pager({ page, size, total, onChange }) {
         <button className={btn} disabled={page >= pages} onClick={() => onChange({ page: page + 1, size })} aria-label="Next page">›</button>
       </span>
       <label className="flex items-center gap-2 text-mut">Per page
-        <select className="min-h-8 rounded-md border border-line bg-surface px-2 text-tx" value={size} onChange={(e) => onChange({ page: 1, size: Number(e.target.value) })}>
+        <Select className="min-h-8 rounded-md border border-line bg-surface px-2 text-tx" value={size} onChange={(e) => onChange({ page: 1, size: Number(e.target.value) })}>
           {[10, 25, 50, 100].map((n) => <option key={n}>{n}</option>)}
-        </select>
+        </Select>
       </label>
     </nav>
   );

@@ -1,4 +1,5 @@
 // Small inputs used by the price page. Each one reads and writes a dotted path of the draft settings.
+import { Select } from '../../../components/ui/Select.jsx';
 import { useEffect, useState } from 'react';
 import { Switch } from '../../../components/ui/index.js';
 import { useBot } from '../../../settings/SettingsContext.jsx';
@@ -37,9 +38,9 @@ export function PSwitch({ p, label }) {
 export function PSelect({ p, options, label }) {
   const bot = useBot();
   return (
-    <select aria-label={label} className={cls} value={String(bot.get(p) ?? '')} onChange={(e) => { const o = options.find(([v]) => String(v) === e.target.value); bot.set(p, o ? o[0] : e.target.value); }}>
+    <Select aria-label={label} className={cls} value={String(bot.get(p) ?? '')} onChange={(e) => { const o = options.find(([v]) => String(v) === e.target.value); bot.set(p, o ? o[0] : e.target.value); }}>
       {options.map(([v, t]) => <option key={String(v)} value={String(v)}>{t}</option>)}
-    </select>
+    </Select>
   );
 }
 export function PText({ p, rows = 4, placeholder, label }) {

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Toast } from '../../components/ui/Toast.jsx';
 import { api } from '../../api/client.js';
 import { Alert, Badge, Button, Card } from '../../components/ui/index.js';
 import { PageTitle } from '../../components/layout/PageTitle.jsx';
@@ -18,7 +19,7 @@ export default function Approvals() {
         <div className="flex gap-1">{['pending', 'approved', 'rejected'].map((s) => <Button key={s} size="sm" variant={s === status ? 'primary' : 'secondary'} onClick={() => setStatus(s)}>{s}</Button>)}</div>
       </PageTitle>
       <div className="grid gap-3">
-        <Alert tone="error">{error || decide.error}</Alert>
+        <Toast tone="error">{error || decide.error}</Toast>
         {data && !data.claims.length && <Card><p className="text-mut">Nothing here.</p></Card>}
         {data?.claims.map((c) => (
           <Card key={c.id}>
