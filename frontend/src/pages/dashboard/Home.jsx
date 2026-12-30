@@ -17,6 +17,39 @@ function Todo({ done, title, text, to, go }) {
   );
 }
 
+const fig = (n, t, y) => <div key={t}><b className={`block font-ui text-2xl font-extrabold ${y ? 'text-acc-t' : ''}`}>{n}</b><span className="text-sm text-mut">{t}</span></div>;
+
+function Hero({ title, mode, text, note, figs, to, go }) {
+  return (
+    <section className="grid content-between gap-4 rounded-2xl border border-line bg-card p-5" aria-label={title}>
+      <div>
+        <h2 className="flex items-center gap-2 text-lg">{title} <Badge tone={mode === 'live' ? 'ok' : 'idle'}>{mode === 'live' ? 'Live' : 'Off'}</Badge></h2>
+        <p className="text-mut">{text}</p>
+        {note && <p className="mt-1 text-sm text-mut">{note}</p>}
+      </div>
+      <div className="grid grid-cols-3 gap-3">{figs.map(([n, t, y]) => fig(n, t, y))}</div>
+      <Link to={to} className="rounded-lg border border-acc bg-acc px-3.5 py-2 text-center font-ui font-extrabold text-ink">{go}</Link>
+    </section>
+  );
+}
+
+// The Items and Top-ups cards: same look as the Boosting card. Numbers come from the auto pricing page data.
+function PricingHero({ kind, title, word, data, to }) {
+  const mode = data?.config?.mode === 'live' ? 'live' : 'off';
+  const list = data?.items || [];
+  const auto = Object.values(data?.config?.items || {}).filter((x) => x.auto).length;
+  const day = new Date(); day.setHours(0, 0, 0, 0);
+  const today = (data?.log || []).filter((l) => l.kind === 'change' && l.ts >= day.getTime()).length;
+  const locked = data?.status?.locked;
+  return (
+    <Hero title={title} mode={mode}
+      text={locked ? `Auto pricing cannot run: ${locked}.` : mode === 'live' ? 'Follows the first listed seller and changes your real prices.' : `${title === 'Items' ? 'Item' : 'Top-up'} prices stay as they are.`}
+      note={data?.status?.halt ? 'Stopped by itself: ' + data.status.halt.why : ''}
+      figs={[[data?.listedAt ? list.length : '–', data?.listedAt ? `${word}, ${list.filter((x) => /active/i.test(x.state)).length} active` : `${word}, not loaded`], [auto, 'on auto pricing', true], [today, 'price changes today']]}
+      to={`${to}?tab=auto`} go="Open Auto pricing" />
+  );
+}
+
 export default function Home() {
   const { account: a } = userAuth.useAuth();
   const bot = useBot();
@@ -26,19 +59,21 @@ export default function Home() {
   const on = games.filter(([, g]) => g.active !== false);
   const need = services.filter((d) => { const s = priceState(d, S); return s.enabled && s.empty && S.games[d.g].active !== false; });
   const { data: st } = usePolling('/api/me/bot-status', 10000);
-  const fig = (n, t) => <div><b className="block font-ui text-2xl font-extrabold">{n}</b><span className="text-sm text-mut">{t}</span></div>;
+  const perm = a.permissions || {};
+  const { data: items } = usePolling(perm.items ? '/api/me/pricing/items' : null, 30000);
+  const { data: topups } = usePolling(perm.topups ? '/api/me/pricing/topups' : null, 30000);
+  const cards = [1, perm.items, perm.topups].filter(Boolean);
   return (
     <>
       <PageTitle title="Home" />
-      <section className="mb-4 grid gap-4 rounded-2xl border border-line bg-card p-5 md:grid-cols-[1fr_auto_auto] md:items-center" aria-label="Boosting">
-        <div>
-          <h2 className="flex items-center gap-2 text-lg">Boosting <Badge tone={live ? 'ok' : 'idle'}>{live ? 'Live' : 'Off'}</Badge></h2>
-          <p className="text-mut">{live ? 'New requests get an offer from your account as soon as they arrive.' : 'Checks nothing and sends nothing.'}</p>
-          {live && st && <p className="mt-1 text-sm text-mut">{st.backoffUntil ? 'Eldorado asked us to slow down. Waiting a moment.' : `Last check ${ago(st.lastCheckAt)}.`}{st.waitingChats ? ` ${st.waitingChats} chat(s) wait for the buyer.` : ''}</p>}
-        </div>
-        <div className="flex gap-8">{fig(on.length, 'games on')}{fig(need.length, 'without prices')}{live && st && fig(st.today.offers, 'offers today')}{live && st && fig(st.today.skipped, 'skipped today')}</div>
-        <Link to="/dashboard/boost" className="rounded-lg border border-acc bg-acc px-3.5 py-2 text-center font-ui font-extrabold text-ink">Open Boost bot</Link>
-      </section>
+      <div className={`mb-4 grid gap-4 ${cards.length > 1 ? 'lg:grid-cols-3' : ''}`}>
+        <Hero title="Boosting" mode={live ? 'live' : 'off'} text={live ? 'New requests get an offer from your account as soon as they arrive.' : 'Checks nothing and sends nothing.'}
+          note={live && st ? (st.backoffUntil ? 'Eldorado asked us to slow down. Waiting a moment.' : `Last check ${ago(st.lastCheckAt)}.`) + (st.waitingChats ? ` ${st.waitingChats} chat(s) wait for the buyer.` : '') : ''}
+          figs={[[on.length, 'games on'], [need.length, 'without prices'], ...(live && st ? [[st.today.offers, 'offers today', true], [st.today.skipped, 'skipped today']] : [])]}
+          to="/dashboard/boost" go="Open Boost bot" />
+        {perm.items && <PricingHero kind="items" title="Items" word="items" data={items} to="/dashboard/items" />}
+        {perm.topups && <PricingHero kind="topups" title="Top-ups" word="top-ups" data={topups} to="/dashboard/topups" />}
+      </div>
       <div className="grid gap-4 md:grid-cols-2">
         <Card title="To do">
           <ul>

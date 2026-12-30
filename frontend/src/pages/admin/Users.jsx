@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Toast } from '../../components/ui/Toast.jsx';
 import { api } from '../../api/client.js';
 import { Alert, Badge, Button, Card, Input, Modal, Toggle } from '../../components/ui/index.js';
 import { PageTitle } from '../../components/layout/PageTitle.jsx';
@@ -81,9 +82,9 @@ function EditUser({ user, onClose, onSaved, canWrite }) {
       {canWrite && <div className="flex flex-wrap items-center gap-2 text-sm"><span className="text-mut">Extend paid time:</span>
         <Button size="sm" onClick={() => extend(30)}>+30 days</Button><Button size="sm" onClick={() => extend(365)}>+1 year</Button>
         <Button size="sm" onClick={() => setSub('2099-12-31')}>Permanent</Button><Button size="sm" onClick={() => setSub('')}>Clear</Button></div>}
-      {done && <Alert tone="ok">{done}</Alert>}
-      <Alert tone="error">{logout.error}</Alert>
-      <Alert tone="error">{save.error}</Alert>
+      {done && <Toast tone="ok">{done}</Toast>}
+      <Toast tone="error">{logout.error}</Toast>
+      <Toast tone="error">{save.error}</Toast>
       {canWrite && (
         <div className="flex flex-wrap justify-between gap-2">
           <div className="flex gap-2"><Button variant="danger" onClick={() => save.run({ status: user.status === 'banned' ? 'active' : 'banned' })}>{user.status === 'banned' ? 'Unblock' : 'Block account'}</Button><Button loading={logout.loading} onClick={() => logout.run()}>Sign out everywhere</Button></div>
@@ -104,7 +105,7 @@ export default function Users() {
     <>
       <PageTitle title="Users"><div className="w-full sm:w-64"><Input placeholder="Search email" value={q} onChange={(e) => setQ(e.target.value)} /></div></PageTitle>
       <Card>
-        {error && <Alert tone="error">{error}</Alert>}
+        {error && <Toast tone="error">{error}</Toast>}
         {!loading && !data?.users.length && <p className="text-mut">No users.</p>}
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { Toast } from '../../components/ui/Toast.jsx';
 import { Alert, Badge, Card } from '../../components/ui/index.js';
 import { PageTitle } from '../../components/layout/PageTitle.jsx';
 import { ago, usePolling } from '../../lib/hooks.js';
@@ -13,7 +14,7 @@ export default function Bots() {
     <>
       <PageTitle title="Bots" />
       <Card>
-        {error && <Alert tone="error">{error}</Alert>}
+        {error && <Toast tone="error">{error}</Toast>}
         {!loading && !rows.length && <p className="text-mut">No bot is Live right now.</p>}
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Toast } from '../../components/ui/Toast.jsx';
 import { api } from '../../api/client.js';
 import { Alert, Badge, Button, Card, Modal } from '../../components/ui/index.js';
 import { PageTitle } from '../../components/layout/PageTitle.jsx';
@@ -22,8 +23,8 @@ function Channel({ title, state, help, input, onSave, onTest, onRemove, disabled
         <Button variant="danger" disabled={disabled} onClick={() => setAsk(true)}>Remove</Button>
       </div>
       <div className="mt-3" aria-live="polite">
-        {run.error && <Alert tone="error">{run.error}</Alert>}
-        {msg && !run.error && <Alert tone={msg.ok ? 'ok' : 'error'}>{msg.text}</Alert>}
+        {run.error && <Toast tone="error">{run.error}</Toast>}
+        {msg && !run.error && <Toast tone={msg.ok ? 'ok' : 'error'}>{msg.text}</Toast>}
       </div>
       <Modal open={ask} title={`Remove ${title}?`} onClose={() => setAsk(false)}>
         <p className="mb-4 text-mut">{removeText}</p>
