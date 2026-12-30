@@ -39,10 +39,18 @@ export function PasswordInput({ label, hint, error, ...rest }) {
   );
 }
 
+// The one checkbox of the site: a gold square with a tick, same look in every browser.
+export function Checkbox({ checked, onChange, label, className = '', ...rest }) {
+  return (
+    <input type="checkbox" aria-label={label} checked={checked} onChange={(e) => onChange(e.target.checked, e)}
+      className={`size-5 shrink-0 cursor-pointer cb appearance-none rounded-md border-[1.5px] border-line bg-surface bg-center bg-no-repeat transition checked:border-acc checked:bg-acc hover:border-tx/50 disabled:cursor-not-allowed disabled:opacity-50 ${className}`} {...rest} />
+  );
+}
+
 export function Toggle({ checked, onChange, label }) {
   return (
-    <label className="flex items-center gap-2 cursor-pointer">
-      <input type="checkbox" className="size-4 accent-acc" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <label className="flex cursor-pointer items-center gap-2">
+      <Checkbox checked={checked} onChange={onChange} />
       <span>{label}</span>
     </label>
   );

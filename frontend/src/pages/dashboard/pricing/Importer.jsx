@@ -4,7 +4,7 @@ import { Select } from '../../../components/ui/Select.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { api, errorCode } from '../../../api/client.js';
 import { messageFor } from '../../../lib/messages.js';
-import { Alert, Badge, Button, Input, Modal, Seg, SetRow } from '../../../components/ui/index.js';
+import { Alert, Badge, Button, Checkbox, Input, Modal, Seg, SetRow } from '../../../components/ui/index.js';
 import { PageTitle } from '../../../components/layout/PageTitle.jsx';
 import { Pager } from '../../../components/Pager.jsx';
 
@@ -118,7 +118,7 @@ export default function Importer() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={allOn} onChange={() => setSel((s) => { const n = new Set(s); page.forEach((r) => (allOn ? n.delete(r.id) : n.add(r.id))); return n; })} /> Select this page</label>
+            <label className="flex items-center gap-2 text-sm"><Checkbox label="Select this page" checked={allOn} onChange={() => setSel((s) => { const n = new Set(s); page.forEach((r) => (allOn ? n.delete(r.id) : n.add(r.id))); return n; })} /> Select this page</label>
             <Button onClick={() => setSel(new Set(rows.filter((r) => !r.blocked && !r.dup).map((r) => r.id)))}>Select all that are ready</Button>
             <Button onClick={() => setSel(new Set())}>Clear</Button>
             <span className="ms-auto" />
@@ -127,7 +127,7 @@ export default function Importer() {
 
           {page.map((r) => (
             <label key={r.id} className={`grid items-center gap-3 rounded-xl border bg-card p-3 sm:grid-cols-[auto_1fr_auto_auto] ${r.blocked ? 'border-err/40' : 'border-line'}`}>
-              <input type="checkbox" checked={sel.has(r.id)} onChange={() => toggle(r.id)} aria-label={`Select ${r.title}`} />
+              <Checkbox checked={sel.has(r.id)} onChange={() => toggle(r.id)} label={`Select ${r.title}`} />
               <div className="min-w-0"><b className="block truncate">{r.title}</b>
                 <small className="text-mut">{r.game} · qty {r.qty} · {r.delivery || 'no delivery time'}</small>
                 {r.errors?.length > 0 && <small className="block text-err">{r.errors.join(' ')}</small>}
