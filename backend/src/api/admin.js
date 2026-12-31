@@ -138,11 +138,13 @@ export function adminRouter(ctx) {
       set.status = b.status;
     }
     if (b.language !== undefined) set.language = ['ar', 'en'].includes(b.language) ? b.language : (() => { throw bad('invalid_language'); })();
+    if (b.note !== undefined) set.note = typeof b.note === 'string' && b.note.length <= 300 ? b.note.trim() : (() => { throw bad('invalid_note'); })();
+    if (b.password !== undefined) set.passwordHash = await bcrypt.hash(password(b.password), cfg.bcryptRounds);
     if (b.permissions !== undefined) set.permissions = permissions(b.permissions);
     if (b.trialEndsAt !== undefined) set.trialEndsAt = date(b.trialEndsAt);
     if (b.subscriptionEndsAt !== undefined) set.subscriptionEndsAt = date(b.subscriptionEndsAt);
     await store.update('users', { id: u.id }, set);
-    if (set.status === 'banned') await revokeAll(store, 'user', u.id);
+    if (set.status === 'banned' || set.passwordHash) await revokeAll(store, 'user', u.id);
     await audit(req, 'user.update', u.id);
     res.json({ user: adminUserRow(await store.findOne('users', { id: u.id })) });
   });
