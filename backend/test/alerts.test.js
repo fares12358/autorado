@@ -1,6 +1,9 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { startApp, registerUser } from './helpers.js';
+import { migrateChatImages } from '../src/services/chatImages.js';
 import { notifyOffer } from '../src/services/alerts.js';
 import { formatOffer, maskWebhook } from '../src/lib/notify.js';
 
@@ -86,9 +89,28 @@ test('chat pictures: real image bytes only, size limit, per user, served back wi
   assert.deepEqual(Object.keys((await c.get('/api/me/chat-image')).body.images), ['17:5']);
   const file = await fetch(app.base + '/api/me/chat-image/17%3A5/file', { headers: { cookie: [...c.jar].map(([k, v]) => `${k}=${v}`).join('; ') } });
   assert.equal(file.headers.get('content-type'), 'image/png');
+  assert.equal(file.headers.get('cross-origin-resource-policy'), 'same-site'); // the website (other sub-domain) must be allowed to show it
+  assert.equal(file.headers.get('x-content-type-options'), 'nosniff');
+  assert.deepEqual(Buffer.from(await file.arrayBuffer()), PNG);
   assert.equal((await other.c.get('/api/me/chat-image/17%3A5/file')).status, 404);
   await c.del('/api/me/chat-image/17%3A5');
   assert.deepEqual((await c.get('/api/me/chat-image')).body.images, {});
+});
+
+test('chat pictures: stored as files, old database pictures are moved, unused files are removed', async () => {
+  const { c, user } = await registerUser(app, 'al7@example.com'); const id = user.id;
+  await c.put('/api/me/chat-image/global', { data: PNG.toString('base64') });
+  const row = await app.store.findOne('chatImages', { key: 'global', userId: id });
+  assert.ok(row.file && !row.data && row.size === PNG.length);
+  const onDisk = path.join(process.env.UPLOAD_DIR, 'chat', row.file);
+  assert.equal(readFileSync(onDisk).length, PNG.length);
+  await app.store.insert('chatImages', { userId: id, key: '1:2', mime: 'image/png', data: PNG.toString('base64') }); // old style row
+  mkdirSync(path.join(process.env.UPLOAD_DIR, 'chat', 'x'), { recursive: true });
+  writeFileSync(path.join(process.env.UPLOAD_DIR, 'chat', 'x', 'stray.png'), PNG);
+  assert.deepEqual(await migrateChatImages(app.store), { moved: 1, orphans: 1 });
+  assert.ok((await app.store.findOne('chatImages', { userId: id, key: '1:2' })).file);
+  await c.del('/api/me/chat-image/global');
+  assert.equal(existsSync(onDisk), false); // the file goes with the record
 });
 
 test('Telegram webhook: needs the secret, answers /start with the chat id, ignores the rest', async () => {

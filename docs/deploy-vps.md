@@ -157,3 +157,9 @@ $ cd /opt/apps/autorado && git pull && docker compose up -d --build
 ## Can this server carry 20 stores?
 
 Yes for about 20 stores. The work is mostly waiting for Eldorado answers, not heavy CPU. Expect the api container at roughly 150 to 400 MB RAM and low CPU. The things to watch: the other 4 projects share the same CPU and RAM, Eldorado may answer 429 when many stores call from one IP (not yet tested at that size; the server waits 60 s and logs it), and the Atlas free tier is small. If `docker stats` shows the api near 600 MB or the CPU stuck high, tell us before adding more users.
+
+## Chat pictures (uploads)
+
+Chat pictures are files in the Docker volume `uploads` (mounted at `/app/uploads`); MongoDB keeps only the reference. The volume survives `docker compose up -d --build`. Do not run `docker compose down -v` (it deletes volumes).
+Host Nginx: the API server block must have `client_max_body_size 8m;` (Nginx's default of 1 MB refuses bigger pictures). After editing: `sudo nginx -t && sudo systemctl reload nginx`.
+Pictures that were saved in the database before are moved to files automatically at the first start.

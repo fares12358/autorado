@@ -13,7 +13,7 @@ import { loadSettings, haltLive } from '../services/botSettings.js';
 import { appendLog, appendRun, appendError, getState, patchState } from '../services/activity.js';
 import { notifyOffer, notifyText } from '../services/alerts.js';
 import { recordLimitEvent } from '../services/limits.js';
-import { readImage } from '../services/chatImages.js';
+import { readImageFile } from '../services/chatImages.js';
 import { sectionAllowed, gameAllowed } from '../services/permissions.js';
 
 const WAIT_429_MS = 60_000; // fares: on a 429 wait 60 s
@@ -121,8 +121,8 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
       if (!chatToken) throw new Error('no chat token from Eldorado');
       let image = null;
       if (plan.image) {
-        const row = (plan.imageKey && (await readImage(store, user.id, plan.imageKey))) || (await readImage(store, user.id, 'global'));
-        if (row) image = { mime: row.mime, bytes: Buffer.from(row.data, 'base64') };
+        const row = (plan.imageKey && (await readImageFile(store, user.id, plan.imageKey))) || (await readImageFile(store, user.id, 'global'));
+        if (row) image = { mime: row.mime, bytes: row.bytes };
         else await chatNote(user.id, req, 'no picture saved for this, sending the text only');
       }
       const r = await sendChat(talk, { token: chatToken, conversationId: convId, text: plan.text, image });

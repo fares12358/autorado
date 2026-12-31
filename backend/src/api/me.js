@@ -13,7 +13,7 @@ import { createItemsService, KINDS } from '../items/service.js';
 import { sectionAllowed } from '../services/permissions.js';
 import { botStatus, clearActivity, clearLogs, listActivity, listLogs, resetStart } from '../services/activity.js';
 import { alertStatus, saveTelegram, saveDiscord, testTelegram, testDiscord } from '../services/alerts.js';
-import { listImages, readImage, removeImage, saveImage } from '../services/chatImages.js';
+import { listImages, readImageFile, removeImage, saveImage } from '../services/chatImages.js';
 import { describeAll, testRequest } from '../services/serviceInfo.js';
 import { gamesOfUser } from '../services/games.js';
 import { loadSettings, saveSettings, setMode, markPricesReviewed, importSettings, resetSettings, addGame, removeGame, catalog } from '../services/botSettings.js';
@@ -85,9 +85,10 @@ export function meRouter(ctx) {
   r.put('/chat-image/:key', async (req, res) => res.json(await saveImage(store, req.user.id, req.params.key, req.body.data)));
   r.delete('/chat-image/:key', async (req, res) => { await removeImage(store, req.user.id, req.params.key); res.json({ ok: true }); });
   r.get('/chat-image/:key/file', async (req, res) => {
-    const img = await readImage(store, req.user.id, req.params.key);
+    const img = await readImageFile(store, req.user.id, req.params.key);
     if (!img) throw notFound();
-    res.set({ 'Content-Type': img.mime, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }).send(Buffer.from(img.data, 'base64'));
+    // same-site: the website and the API are two sub-domains of one domain; helmet's default (same-origin) would block the <img>
+    res.set({ 'Content-Type': img.mime, 'Cache-Control': 'private, no-cache', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-site', 'Content-Disposition': 'inline' }).send(img.bytes);
   });
 
   // Boost log and Activity (filled by the worker later).
