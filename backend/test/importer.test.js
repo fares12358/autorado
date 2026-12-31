@@ -201,3 +201,40 @@ test('a read that fails in the background reports the reason', async () => {
   for (let i = 0; i < 200; i++) { p = (await c.get('/api/me/importer/progress')).body; if (p.done || p.error) break; await new Promise((r) => setTimeout(r, 10)); }
   assert.ok(p.error, JSON.stringify(p));
 });
+
+test('cancel publishing: waiting items leave the queue, sent items stay, and it is written in the logs', async () => {
+  const { c, w } = await setup('m-cancel@example.com', { perDay: 1 });
+  const r = (await c.post('/api/me/importer/read', { url: 'SOMEONE' })).body;
+  const rows = r.rows.map((x) => ({ id: x.id, item: x.item || x }));
+  rows[0].item.qty = 1;
+  await c.post('/api/me/importer/publish', { rows: [rows[0]], confirmedFirst: true });
+  await waitDone(c, 1);
+  await c.post('/api/me/importer/publish', { rows: [rows[1]] }); // waits: the daily cap of 1 is used
+  await new Promise((x) => setTimeout(x, 100));
+  assert.equal((await c.get('/api/me/importer/queue')).body.queue.rows[0].status, 'queued');
+  const out = (await c.post('/api/me/importer/control', { action: 'cancel' })).body;
+  assert.equal(out.ok, true); assert.equal(out.count, 1);
+  const q = (await c.get('/api/me/importer/queue')).body;
+  assert.equal(q.queue.rows.length, 0); assert.equal(q.queue.paused, false); // the waiting item is gone
+  assert.ok(q.log.some((x) => x.kind === 'cancel' && /Publishing cancelled/.test(x.msg)));
+  assert.equal(w.created.length, 1);
+});
+
+test('cancel reading: no more Eldorado calls, nothing is returned, the logs say so', async () => {
+  const { c, w } = await setup('m-cancelread@example.com');
+  let release; const gate = new Promise((x) => { release = x; });
+  const base = w.fetch;
+  w.fetch = async (url, init) => { if (String(url).includes('/item-management/offers?userId')) await gate; return base(url, init); };
+  app.ctx.importer = createImporterService(app.ctx, { fetchImpl: w.fetch, sleep: async () => {}, gapMs: 0, readGapMs: 0 });
+  await c.post('/api/me/importer/read/start', { url: 'https://www.eldorado.gg/users/SOMEONE/shop/CustomItem?gameId=319' });
+  await new Promise((x) => setTimeout(x, 50));
+  assert.equal((await c.post('/api/me/importer/read/cancel')).body.ok, true);
+  release();
+  let p;
+  for (let i = 0; i < 200; i++) { p = (await c.get('/api/me/importer/progress')).body; if (p.cancelled || p.done || p.error) break; await new Promise((x) => setTimeout(x, 10)); }
+  assert.equal(p.cancelled, true, JSON.stringify(p));
+  assert.equal((await c.get('/api/me/importer/read/result')).body.ok, false);
+  assert.ok((await c.get('/api/me/importer/queue')).body.log.some((x) => x.kind === 'cancel' && /Read cancelled/.test(x.msg)));
+  await c.del('/api/me/importer/read');
+  assert.equal((await c.get('/api/me/importer/progress')).body.reading, false);
+});
