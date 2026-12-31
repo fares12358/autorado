@@ -2,6 +2,7 @@
 // Rule: one store belongs to exactly one account. Same email + another store, or same store + another email,
 // needs admin approval. An approved transfer takes the store (and its credentials) from the old account at once.
 import { encryptJson } from '../lib/secrets.js';
+import { logEvent, userBy } from './accountLog.js';
 import { DuplicateKeyError } from '../store/schema.js';
 import { HttpError, notFound } from '../lib/http.js';
 
@@ -37,6 +38,7 @@ export async function submitCredentials({ store, eldorado, ring }, user, { clien
 
   if (theStore && theStore.ownerUserId === user.id) {
     await saveCredentials(store, user.id, key, enc, last4);
+    await logEvent(store, { userId: user.id, action: 'store.keys', summary: `Eldorado keys saved for store ${theStore.name}`, by: userBy(user) });
     return { outcome: 'saved', storeName: theStore.name };
   }
   if (!theStore && !mine) {
@@ -47,6 +49,7 @@ export async function submitCredentials({ store, eldorado, ring }, user, { clien
       return submitCredentials({ store, eldorado, ring }, user, { clientId, clientSecret }); // lost a race: take the approval path
     }
     await saveCredentials(store, user.id, key, enc, last4);
+    await logEvent(store, { userId: user.id, action: 'store.connected', summary: `Store ${name} connected with Eldorado keys`, by: userBy(user) });
     return { outcome: 'saved', storeName: name };
   }
 
@@ -56,6 +59,7 @@ export async function submitCredentials({ store, eldorado, ring }, user, { clien
   const open = await store.findOne('storeClaims', { userId: user.id, storeKey: key, status: 'pending' });
   if (open) await store.update('storeClaims', { id: open.id }, base);
   else await store.insert('storeClaims', { userId: user.id, status: 'pending', createdAt: new Date(), ...base });
+  if (!open) await logEvent(store, { userId: user.id, action: 'store.claim.request', summary: `Asked for store ${name} (${kind === 'store_taken' ? 'used by another account' : 'second store'}), waiting for admin approval`, by: userBy(user) });
   return { outcome: 'pending_approval', storeName: name, kind };
 }
 

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
 import { Alert, Badge, Button, Card, Input, PasswordInput, Select, Toggle } from '../../components/ui/index.js';
 import { Pager } from '../../components/Pager.jsx';
+import { AccountHistory } from './History.jsx';
 import { AREAS as AREA_LIST, endOf, endText, isPermanent, statusOf, STATUS } from './accountStatus.js';
 import { BotBadges } from './Bots.jsx';
 import { PageTitle } from '../../components/layout/PageTitle.jsx';
@@ -183,6 +184,7 @@ function UserForm({ id, data, defaults, canWrite, onDone }) {
         </Card>
         <Card title="Note"><Input label="Private note (only admins see it)" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} /></Card>
         {msg && <Alert tone="ok">{msg}</Alert>}
+        {id && <AccountHistory id={id} stamp={msg} />}
         <Alert tone="error">{quick.error || logout.error || save.error}</Alert>
         {canWrite ? (
           <div className="flex justify-end gap-2"><Button onClick={onDone}>Cancel</Button><Button variant="primary" loading={save.loading} onClick={() => save.run()}>{id ? 'Save changes' : 'Add user'}</Button></div>
