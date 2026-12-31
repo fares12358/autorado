@@ -138,17 +138,17 @@ export default function Landing() {
         </nav>
       </header>
 
-      <section className="relative z-10 flex min-h-[calc(100svh-4.25rem)] items-center overflow-hidden bg-side text-white">
+      <section className="relative z-10 flex min-h-[calc(100svh-4.25rem)] items-center overflow-hidden">
         <div className="relative mx-auto w-full max-w-6xl px-4 py-12 sm:py-16 md:py-24">
           <motion.h1 initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="max-w-3xl text-3xl leading-tight min-[360px]:text-4xl md:text-6xl">
             Answer every Eldorado request <span className="text-acc">in seconds.</span>
           </motion.h1>
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }} className="mt-5 max-w-2xl text-base text-white/75 sm:text-lg">
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }} className="mt-5 max-w-2xl text-base text-mut sm:text-lg">
             Autorado prices your boosting requests with your own rules, sends the offer and the chat message, keeps your items and top-ups at the top of the listing, and tells you on Telegram or Discord.
           </motion.p>
           <div className="mt-8 flex flex-col gap-3 min-[420px]:flex-row min-[420px]:flex-wrap">
             <Link to={REGISTER} className="rounded-lg bg-acc px-6 py-3 text-center font-ui font-extrabold text-ink hover:brightness-105">Start 7-day free trial</Link>
-            <a href="#features" className="rounded-lg border border-white/25 px-6 py-3 text-center hover:bg-white/10">See what it does</a>
+            <a href="#features" className="rounded-lg border-[1.5px] border-tx px-6 py-3 text-center hover:bg-card2">See what it does</a>
           </div>
         </div>
       </section>
