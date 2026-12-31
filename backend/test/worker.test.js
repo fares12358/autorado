@@ -215,8 +215,10 @@ test('bot status for Home and the admin Bots list', async () => {
   assert.equal(me.offersToday, 1);
   assert.equal(me.keys, 'ok');
   assert.deepEqual(me.bots, { boost: 'live', items: 'off', topups: 'off' });
-  const all = (await adminC.get('/api/admin/bots?all=1')).body.bots;
-  assert.ok(all.length >= bots.length);
+  // the list always holds every account, with its bots off too, plus what the account may use and its access
+  const off = bots.find((b) => b.email !== 'w11@example.com');
+  assert.ok(off && off.bots && off.allowed && off.access.state);
+  assert.equal(me.allowed.boost, true);
   const one = (await adminC.get(`/api/admin/users/${me.id}`)).body;
   assert.equal(one.bots.boost, 'live');
   // a user whose ONLY live bot is top-up pricing must be listed too

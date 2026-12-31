@@ -74,7 +74,7 @@ function AdminArea() {
           <Route path="defaults" element={<Defaults />} />
           <Route path="limits" element={<AdminLimits />} />
           <Route path="activity" element={<AdminActivity />} />
-          <Route path="team" element={<Team />} />
+          <Route path="team/*" element={<Team />} />
           <Route path="*" element={<Navigate to="/admin" replace />} />
         </Route>
       </Routes>

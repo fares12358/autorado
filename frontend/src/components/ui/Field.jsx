@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { FiEye, FiEyeOff } from 'react-icons/fi';
+import { Switch } from './Switch.jsx';
 
 export function Field({ label, hint, error, children }) {
   return (
@@ -47,11 +48,12 @@ export function Checkbox({ checked, onChange, label, className = '', ...rest }) 
   );
 }
 
+// An on/off choice as a switch (label on the left, switch on the right). Same props as before: checked, onChange(value), label.
 export function Toggle({ checked, onChange, label }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2">
-      <Checkbox checked={checked} onChange={onChange} />
+    <div className="flex items-center justify-between gap-3">
       <span>{label}</span>
-    </label>
+      <Switch on={!!checked} onChange={onChange} label={typeof label === 'string' ? label : undefined} />
+    </div>
   );
 }
