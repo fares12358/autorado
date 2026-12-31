@@ -60,7 +60,7 @@ export function PermissionsEditor({ value, onChange }) {
   const { data } = useFetch('/api/admin/games');
   const games = data?.games || [];
   return (
-    <div className="grid gap-3 md:grid-cols-2">
+    <div className="grid items-start gap-3 md:grid-cols-2">
       {AREAS.map(([area, name, gk]) => <AreaBox key={area} area={area} name={name} gk={gk} value={value} onChange={onChange} games={games} />)}
     </div>
   );
