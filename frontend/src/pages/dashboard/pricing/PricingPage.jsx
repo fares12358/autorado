@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FiPause, FiPlay, FiRefreshCw, FiTrash2, FiX } from 'react-icons/fi';
 import { api, errorCode } from '../../../api/client.js';
 import { messageFor } from '../../../lib/messages.js';
-import { Alert, Badge, Button, Modal, Select, SetRow, Switch, Thumb, Toast } from '../../../components/ui/index.js';
+import { Alert, Badge, Button, Modal, IconButton, Select, SetRow, Switch, Thumb, Toast } from '../../../components/ui/index.js';
 import { PageTitle } from '../../../components/layout/PageTitle.jsx';
 import { Pager } from '../../../components/Pager.jsx';
 import { StatusBar, clock, useTick } from '../../../components/StatusBar.jsx';
@@ -149,7 +149,7 @@ export default function PricingPage({ kind, view = 'list' }) {
       <Toast tone="error">{err}</Toast>
       <Toast tone="ok">{note}</Toast>
       <PageTitle title={isAuto ? `${W.many === 'items' ? 'Item' : 'Top-up'} auto pricing` : W.My}>
-        {!isAuto && <Button onClick={refresh} disabled={busy === 'refresh'}><FiRefreshCw className={busy === 'refresh' ? 'animate-spin' : ''} /> {d.listedAt ? 'Refresh list' : `Load my ${W.many}`}</Button>}
+        {!isAuto && <Button onClick={refresh}><FiRefreshCw className={busy === 'refresh' ? 'animate-spin' : ''} /> {d.listedAt ? 'Refresh list' : `Load my ${W.many}`}</Button>}
       </PageTitle>
       {st.locked && <Alert tone="info">{st.locked}</Alert>}
       {st.halt && <Alert tone="error">Auto pricing stopped itself. {st.halt.why}</Alert>}
@@ -186,9 +186,9 @@ export default function PricingPage({ kind, view = 'list' }) {
                   <Badge tone={isPaused ? 'warn' : /active/i.test(x.state) ? 'ok' : undefined}>{x.state || '–'}</Badge>
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-mut">Auto</span>
-                    <Switch label={`Auto pricing for ${x.title}`} on={on} disabled={isPaused || busy === 'auto'} onChange={(v) => setAuto(x, v)} />
-                    <button className="cursor-pointer rounded-lg border border-line p-2" aria-label={isPaused ? 'Resume' : 'Pause'} onClick={() => op(isPaused ? 'resume' : 'pause', [x.id])}>{isPaused ? <FiPlay /> : <FiPause />}</button>
-                    <button className="cursor-pointer rounded-lg border border-line p-2" aria-label="Delete" onClick={() => setAskDel(x)}><FiTrash2 /></button>
+                    <Switch label={`Auto pricing for ${x.title}`} on={on} disabled={isPaused} onChange={(v) => setAuto(x, v)} />
+                    <IconButton label={isPaused ? 'Resume' : 'Pause'} onClick={() => op(isPaused ? 'resume' : 'pause', [x.id])}>{isPaused ? <FiPlay /> : <FiPause />}</IconButton>
+                    <IconButton label="Delete" danger onClick={() => setAskDel(x)}><FiTrash2 /></IconButton>
                   </div>
                 </div>
                 {(on || isPaused) && <RowNote id={x.id} d={d} state={x.state} />}
@@ -276,7 +276,7 @@ export default function PricingPage({ kind, view = 'list' }) {
 
       <Modal open={!!askDel} title={`Delete this ${W.one}?`} onClose={() => setAskDel(null)}>
         <p className="mb-4 text-mut">{askDel?.title} will be deleted on Eldorado. This cannot be undone.</p>
-        <div className="flex justify-end gap-2"><Button onClick={() => setAskDel(null)}>Cancel</Button><Button variant="primary" onClick={() => { const id = askDel.id; setAskDel(null); op('delete', [id]); }}>Delete</Button></div>
+        <div className="flex justify-end gap-2"><Button onClick={() => setAskDel(null)}>Cancel</Button><Button variant="primary" onClick={async () => { await op('delete', [askDel.id]); setAskDel(null); }}>Delete</Button></div>
       </Modal>
     </div>
   );
