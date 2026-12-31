@@ -69,19 +69,21 @@ export function adminRouter(ctx) {
     const d = items?.data || {};
     return { boost: row?.value?.mode === 'live' ? 'live' : 'off', items: d.itemPricing?.mode === 'live' ? 'live' : 'off', topups: d.topupPricing?.mode === 'live' ? 'live' : 'off' };
   };
-  // Every account with at least one bot Live (or all accounts with ?all=1): the page to watch while users are added in batches.
-  r.get('/bots', ...need('users.read'), async (req, res) => {
-    const all = req.query.all === '1';
+  // Every account (not pending): which bots it has on, whether it may use them, and how its bots did today. The page filters, so nothing is hidden here.
+  // Accounts with every bot off skip the costly log reads.
+  r.get('/bots', ...need('users.read'), async (_req, res) => {
     const users = (await store.find('users', {}, { limit: 5000 })).filter((u) => u.status !== 'pending');
     const day = new Date(Date.now() - 864e5);
     const out = [];
     for (const u of users) {
       const modes = await botModes(u.id);
-      if (!all && !Object.values(modes).includes('live')) continue;
-      const [b, st, cred, limits] = await Promise.all([botStatus(store, u.id), store.findOne('stores', { ownerUserId: u.id }), store.findOne('credentials', { userId: u.id }), store.count('limitEvents', { userId: u.id, at: { $gte: day } })]);
-      out.push({ id: u.id, email: u.email, blocked: u.status === 'banned', bots: modes, store: st?.name || null, keys: cred?.status || 'none', lastCheckAt: b.lastCheckAt, backoffUntil: b.backoffUntil, offersToday: b.today.offers, errorsToday: b.today.errors, limits24h: limits, waitingChats: b.waitingChats });
+      const live = Object.values(modes).includes('live');
+      const [st, cred, limits] = await Promise.all([store.findOne('stores', { ownerUserId: u.id }), store.findOne('credentials', { userId: u.id }), store.count('limitEvents', { userId: u.id, at: { $gte: day } })]);
+      const b = live ? await botStatus(store, u.id) : { lastCheckAt: null, backoffUntil: null, today: { offers: 0, errors: 0 }, waitingChats: 0 };
+      const row = adminUserRow(u);
+      out.push({ id: u.id, email: u.email, blocked: u.status === 'banned', access: row.access, allowed: { boost: !!u.permissions?.boost, items: !!u.permissions?.items, topups: !!u.permissions?.topups }, bots: modes, store: st?.name || null, keys: cred?.status || 'none', lastCheckAt: b.lastCheckAt, backoffUntil: b.backoffUntil, offersToday: b.today.offers, errorsToday: b.today.errors, limits24h: limits, waitingChats: b.waitingChats });
     }
-    res.json({ bots: out.sort((a, b) => (b.limits24h - a.limits24h) || (b.errorsToday - a.errorsToday)) });
+    res.json({ bots: out.sort((a, b) => (b.limits24h - a.limits24h) || (b.errorsToday - a.errorsToday) || a.email.localeCompare(b.email)) });
   });
 
   // Numbers for the overview page.
