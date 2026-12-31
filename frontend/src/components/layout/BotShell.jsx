@@ -22,10 +22,10 @@ function PricingSwitch({ kind, label }) {
   if (!mode) return null;
   return (
     <div className="flex items-center gap-2"><span className="text-sm text-mut">{label}</span>
-      <Seg label={`${label} mode`} value={mode} onChange={(m) => { if (m === mode) return; if (m === 'live') setAsk(true); else put('off'); }} options={[['off', 'Off'], ['live', 'Live']]} />
+      <Seg label={`${label} mode`} value={mode} onChange={(m) => { if (m === mode) return; if (m === 'live') setAsk(true); else return put('off'); }} options={[['off', 'Off'], ['live', 'Live']]} />
       <Modal open={ask} title={`Switch ${label} pricing to Live?`} onClose={() => setAsk(false)}>
         <p className="mb-4 text-mut">The bot will change real prices on your Eldorado account.</p>
-        <div className="flex justify-end gap-2"><Button onClick={() => setAsk(false)}>Cancel</Button><Button variant="primary" onClick={() => { setAsk(false); put('live'); }}>Go Live</Button></div>
+        <div className="flex justify-end gap-2"><Button onClick={() => setAsk(false)}>Cancel</Button><Button variant="primary" onClick={async () => { await put('live'); setAsk(false); }}>Go Live</Button></div>
       </Modal>
     </div>
   );
@@ -61,7 +61,7 @@ export function BotShell() {
     ] },
   ];
   const link = ({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition ${isActive ? 'bg-acc text-ink font-semibold' : 'text-white/80 hover:bg-white/10'}`;
-  const chooseMode = (m) => { if (m === bot.saved.mode) return; if (m === 'live') setAskLive(true); else bot.setMode('off'); };
+  const chooseMode = (m) => { if (m === bot.saved.mode) return; if (m === 'live') setAskLive(true); else return bot.setMode('off'); };
 
   return (
     <div className="min-h-screen md:grid md:grid-cols-[240px_1fr]">
@@ -114,7 +114,7 @@ export function BotShell() {
         <p className="mb-4 text-mut">The bot will send real offers and chat messages from your account.</p>
         <div className="flex justify-end gap-2">
           <Button onClick={() => setAskLive(false)}>Cancel</Button>
-          <Button variant="primary" onClick={() => { setAskLive(false); bot.setMode('live'); }}>Go Live</Button>
+          <Button variant="primary" onClick={async () => { await bot.setMode('live'); setAskLive(false); }}>Go Live</Button>
         </div>
       </Modal>
     </div>

@@ -1,6 +1,6 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import { BootLog } from './BootLog.jsx';
-import { Alert, Badge, Card, SetRow, Switch } from '../../components/ui/index.js';
+import { Alert, Badge, Button, Card, SetRow, Switch } from '../../components/ui/index.js';
 import { PageTitle } from '../../components/layout/PageTitle.jsx';
 import { useBot } from '../../settings/SettingsContext.jsx';
 import { plural, priceState } from '../../settings/paths.js';
@@ -41,7 +41,7 @@ export default function BoostBot() {
       {bot.saved.mode === 'live' && !bot.saved.pricesReviewed && (
         <div className="mb-4"><Alert tone="info">
           <span>Live is on, but you have not confirmed your prices yet. The prices in a new account are examples. </span>
-          <button className="cursor-pointer font-semibold underline" onClick={bot.reviewPrices}>My prices are right</button>
+          <Button size="sm" onClick={bot.reviewPrices}>My prices are right</Button>
         </Alert></div>
       )}
       <StatusBar label="Boost bot status" cells={[
