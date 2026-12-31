@@ -3,7 +3,7 @@ import { Select } from './ui/Select.jsx';
 export function Pager({ page, size, total, onChange }) {
   const pages = Math.max(1, Math.ceil(total / size));
   const btn = 'min-h-8 min-w-8 cursor-pointer rounded-md border border-line px-2 text-sm hover:border-acc-t disabled:cursor-not-allowed disabled:opacity-40';
-  if (!total) return null;
+  if (total <= 10) return null; // 10 rows or fewer: everything fits on one page, no pager
   return (
     <nav aria-label="Pages" className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
       <span className="text-mut">{(page - 1) * size + 1} to {Math.min(total, page * size)} of {total}</span>
