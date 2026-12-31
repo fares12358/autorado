@@ -128,11 +128,11 @@ export default function Landing() {
       <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-3 sm:px-4 sm:py-4">
         <Logo className="h-6 shrink-0 min-[360px]:h-7 sm:h-9" />
         <nav className="flex min-w-0 items-center gap-0.5 sm:gap-2">
-          <a href="#pricing" className="rounded-lg px-1.5 py-2 min-[360px]:px-2 text-[13px] hover:bg-card2 sm:px-3 sm:text-sm">Pricing</a>
+          <a href="#pricing" className="hidden rounded-lg px-2 py-2 text-[13px] hover:bg-card2 min-[400px]:block sm:px-3 sm:text-sm">Pricing</a>
           {account ? (
             <Link to="/dashboard" className="whitespace-nowrap rounded-lg bg-acc px-3 py-2 font-ui text-[13px] font-extrabold text-ink hover:brightness-105 sm:px-4 sm:text-sm">My store</Link>
           ) : (<>
-            <Link to="/dashboard/login" className="rounded-lg px-1.5 py-2 min-[360px]:px-2 text-[13px] hover:bg-card2 sm:px-3 sm:text-sm">Sign in</Link>
+            <Link to="/dashboard/login" className="whitespace-nowrap rounded-lg px-2 py-2 text-[13px] hover:bg-card2 sm:px-3 sm:text-sm">Sign in</Link>
             <Link to={REGISTER} className="whitespace-nowrap rounded-lg bg-acc px-2.5 py-2 font-ui text-[13px] font-extrabold text-ink hover:brightness-105 sm:px-4 sm:text-sm"><span className="min-[400px]:hidden">Free trial</span><span className="hidden min-[400px]:inline">Start free trial</span></Link>
           </>)}
         </nav>
