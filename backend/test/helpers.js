@@ -6,6 +6,11 @@ import { loadKeyRing } from '../src/lib/secrets.js';
 import { createNotifier } from '../src/lib/notify.js';
 import { createApp } from '../src/app.js';
 
+import os from 'node:os';
+import fs from 'node:fs';
+import path from 'node:path';
+process.env.UPLOAD_DIR ||= fs.mkdtempSync(path.join(os.tmpdir(), 'autorado-up-')); // tests never write into backend/uploads
+
 export async function startApp(env = {}, { fetch: fetchImpl } = {}) {
   const cfg = loadConfig({ BCRYPT_ROUNDS: '4', AUTH_RATE_MAX: '1000', ELDORADO_MODE: 'fake', ...env });
   const store = createMemoryStore();

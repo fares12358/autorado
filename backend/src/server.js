@@ -9,6 +9,7 @@ import { createApp } from './app.js';
 import { createEldoradoClient } from './eldorado/client.js';
 import { loadTalk } from './eldorado/chat.js';
 import { startWorker } from './worker/index.js';
+import { migrateChatImages } from './services/chatImages.js';
 import { seedAdmin } from './services/seedAdmin.js';
 
 // A stray error in a background task is logged, never a crash of the whole server.
@@ -18,6 +19,7 @@ const store = await openStore(cfg);
 const ctx = { cfg, store, mailer: createMailer(cfg), eldorado: createEldorado(cfg), ring: loadKeyRing(cfg), notifier: createNotifier(cfg) };
 // Local dev only: the in-memory store starts empty, so ADMIN_EMAIL/ADMIN_PASSWORD create an admin at boot.
 if (store.kind === 'memory' && process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) await seedAdmin(store, cfg, process.env.ADMIN_EMAIL.toLowerCase(), process.env.ADMIN_PASSWORD);
+try { const r = await migrateChatImages(store); if (r.moved || r.orphans) console.log(`[uploads] moved ${r.moved} picture(s) from the database to files, removed ${r.orphans} unused file(s)`); } catch (e) { console.error('[uploads] check failed:', e.message); }
 // Always say clearly whether the boost engine runs, and if not, why.
 if (!cfg.workerOn) console.log(`[worker] boost engine is OFF: WORKER is not on (WORKER=${process.env.WORKER ?? '(not set)'}). Set WORKER=on in backend/.env to start it.`);
 else if (cfg.eldoradoMode !== 'real') console.warn(`[worker] boost engine is OFF: WORKER=on needs ELDORADO_MODE=real (now ELDORADO_MODE=${cfg.eldoradoMode}).`);
