@@ -174,3 +174,30 @@ test('a shop link without a game reads only the games the seller really has item
   const perGame = w.calls.filter(([, p]) => /offers\?userId=.*&gameId=/.test(p)).map(([, p]) => /gameId=(\d+)/.exec(p)[1]);
   assert.deepEqual([...new Set(perGame)], ['319']); // not 200+ games
 });
+
+test('a read runs in the background: start, ask how far it is, fetch the finished list (a refresh loses nothing)', async () => {
+  const { c } = await setup('m-job@example.com');
+  const url = 'https://www.eldorado.gg/users/SOMEONE/shop/CustomItem?gameId=319';
+  assert.equal((await c.get('/api/me/importer/read/result')).body.ok, false); // nothing yet
+  const s = await c.post('/api/me/importer/read/start', { url });
+  assert.equal(s.body.ok, true);
+  let p;
+  for (let i = 0; i < 200; i++) { p = (await c.get('/api/me/importer/progress')).body; if (p.done || p.error) break; await new Promise((r) => setTimeout(r, 10)); }
+  assert.equal(p.done, true, JSON.stringify(p));
+  // the same answer again (the page was refreshed): the list is still there
+  assert.equal((await c.get('/api/me/importer/progress')).body.done, true);
+  const res = (await c.get('/api/me/importer/read/result')).body;
+  assert.equal(res.ok, true);
+  assert.equal(res.rows.length, 2);
+  assert.ok(res.forms && res.rows[0].errors); // already checked against the store and the game forms
+  await c.del('/api/me/importer/read');
+  assert.equal((await c.get('/api/me/importer/progress')).body.reading, false);
+});
+
+test('a read that fails in the background reports the reason', async () => {
+  const { c } = await setup('m-job2@example.com');
+  await c.post('/api/me/importer/read/start', { url: 'not a link at all !!' });
+  let p;
+  for (let i = 0; i < 200; i++) { p = (await c.get('/api/me/importer/progress')).body; if (p.done || p.error) break; await new Promise((r) => setTimeout(r, 10)); }
+  assert.ok(p.error, JSON.stringify(p));
+});

@@ -163,11 +163,11 @@ export function createImporterService(ctx, { fetchImpl, fetchGiven = !!fetchImpl
       if (q && !q.paused && (q.rows || []).some((x) => x.status === 'queued')) { try { await (await bot(row.userId)).onAlarm(); } catch { /* one account must not stop the others */ } }
     }
   }
-  return {
+  const api = {
     I, call, wakeAll,
     bad,
     state: (u) => call(u, 'state'),
-    read: async (u, url) => {
+    read: async (u, url, opt = {}) => {
       const r = await rt(u), user = await store.findOne('users', { id: u }), sp = I.parseShopUrl(String(url || ''));
       r.progress = { pct: 0, text: 'Reading the seller shop…', games: [], at: now() };
       try {
@@ -177,9 +177,38 @@ export function createImporterService(ctx, { fetchImpl, fetchGiven = !!fetchImpl
         const games = sp && sp.gameId ? [String(sp.gameId)] : Object.keys(I.GAMES).filter((g) => user && gameAllowed(user, g, 'importer') && (!r.only || r.only.has(g)));
         r.progress = { ...r.progress, games };
         return await call(u, 'read', { url: String(url || '') });
-      } finally { r.progress = null; r.only = null; }
+      } finally { if (!opt.keepProgress) r.progress = null; r.only = null; }
     },
-    progress: async (u) => { const p = (await rt(u)).progress; return p ? { reading: true, pct: p.pct, text: p.text } : { reading: false }; },
+    // Reading a big shop takes minutes, longer than a browser or proxy waits for one answer. So the page only STARTS the read; the server keeps
+    // working on it by itself (also while the page is closed or refreshed) and the page asks how far it is and fetches the finished list.
+    startRead: async (u, url) => {
+      const r = await rt(u);
+      if (r.job && r.job.status === 'running') return { ok: true, running: true };
+      const job = { status: 'running', url: String(url || ''), at: now() };
+      r.job = job;
+      r.progress = { pct: 0, text: 'Reading the seller shop…', games: [], at: now() };
+      (async () => {
+        try {
+          const out = await api.read(u, url, { keepProgress: true });
+          if (!out || out.ok === false) { r.job = { ...job, status: 'error', message: (out && out.message) || 'It did not work.' }; return; }
+          r.progress = { ...r.progress, pct: 97, text: 'Checking the items against your store…' };
+          const prep = await api.prepare(u, { rows: out.rows, checkStore: true });
+          if (!prep || prep.ok === false) { r.job = { ...job, status: 'error', message: (prep && prep.message) || 'It did not work.' }; return; }
+          r.job = { ...job, status: 'done', at: now(), result: { ok: true, seller: out.seller, games: out.games, note: out.note, ...prep } };
+        } catch (e) { r.job = { ...job, status: 'error', message: e?.message || 'It did not work.', code: e?.code }; }
+        finally { r.progress = null; r.only = null; }
+      })();
+      return { ok: true, started: true };
+    },
+    // { reading, pct, text } while working; { done: true } or { error } when it ended; the list itself comes from readResult.
+    progress: async (u) => {
+      const r = await rt(u), p = r.progress;
+      if (r.job && r.job.status === 'done') return { reading: false, done: true, url: r.job.url };
+      if (r.job && r.job.status === 'error') return { reading: false, error: r.job.message, code: r.job.code, url: r.job.url };
+      return p ? { reading: true, pct: p.pct, text: p.text, url: r.job?.url } : { reading: false };
+    },
+    readResult: async (u) => { const r = await rt(u); return r.job && r.job.status === 'done' ? r.job.result : { ok: false, message: 'No finished read is waiting.' }; },
+    clearRead: async (u) => { const r = await rt(u); if (r.job && r.job.status !== 'running') r.job = null; return { ok: true }; },
     libraries: (u, gameIds) => call(u, 'libraries', { gameIds: Array.isArray(gameIds) ? gameIds.slice(0, 20) : [] }),
     own: (u) => call(u, 'own'),
     image: (u, file) => call(u, 'image', { dataUrl: String(file?.dataUrl || ''), name: file?.name, mime: file?.mime }),
@@ -204,4 +233,5 @@ export function createImporterService(ctx, { fetchImpl, fetchGiven = !!fetchImpl
     queue: async (u) => (await rt(u)).data.importQueue || { rows: [] },
     log: async (u) => ((await rt(u)).data.importLog || []).slice(0, 100),
   };
+  return api;
 }
