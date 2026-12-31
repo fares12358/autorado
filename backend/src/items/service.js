@@ -20,6 +20,28 @@ export function createItemsService(ctx, { fetchImpl, fetchGiven = !!fetchImpl, n
   const { store, ring } = ctx;
   const { E, B } = loadItemsCode();
   const doFetch = fetchImpl || ((...a) => fetch(...a));
+  // The extension code reads at most 10 pages (500 items) of "my offers" and then calls the list incomplete. Here the first page request
+  // is answered with ALL pages joined into one (totalPages 1), so any number of items is read. The code itself stays unchanged.
+  const MY_LIST = /\/api\/v1\/(item-management|predefined-offer-management)\/me\/offers\?/, MAX_PAGES = 400, PAGE_GAP_MS = 250;
+  const answer = (status, text) => ({ status, ok: status >= 200 && status < 300, text: async () => text });
+  async function pagedFetch(url, opts) {
+    const first = await doFetch(url, opts);
+    if ((opts?.method || 'GET') !== 'GET' || !MY_LIST.test(String(url)) || !/[?&]pageIndex=1(&|$)/.test(String(url)) || !first.ok) return first;
+    const text = await first.text();
+    let j; try { j = JSON.parse(text); } catch { return answer(first.status, text); }
+    const total = Math.min(Number(j && j.totalPages) || 1, MAX_PAGES);
+    if (total <= 1 || Array.isArray(j)) return answer(first.status, text);
+    const key = ['results', 'items', 'data'].find((k) => Array.isArray(j[k])) || 'results';
+    const all = [...(j[key] || [])];
+    for (let page = 2; page <= total; page++) {
+      await sleep(PAGE_GAP_MS);
+      const res = await doFetch(String(url).replace(/([?&]pageIndex=)\d+/, '$1' + page), opts);
+      if (!res.ok) return res; // a 429 or an error on any page is handled by the extension code like on a normal read
+      let pj; try { pj = JSON.parse(await res.text()); } catch { break; }
+      all.push(...(Array.isArray(pj) ? pj : pj[key] || []));
+    }
+    return answer(200, JSON.stringify({ ...j, [key]: all, totalPages: 1 }));
+  }
   const runtimes = new Map(); // userId -> { data, shared, bots, saving }
 
   async function rt(userId) {
@@ -72,7 +94,7 @@ export function createItemsService(ctx, { fetchImpl, fetchGiven = !!fetchImpl, n
       set: async (obj) => { for (const [key, v] of Object.entries(obj)) r.data[key] = clone(v); await persist(userId, r); },
     };
     r.bots[kind] = B.make({
-      kind, storage, shared: r.shared, fetch: doFetch, now, sleep,
+      kind, storage, shared: r.shared, fetch: pagedFetch, now, sleep,
       getSettings: async () => { const why = await lockReason(userId, kind); return why ? { lockedReason: why, lockedMessage: why } : {}; },
       allowed: async (type) => { const u = await store.findOne('users', { id: userId }); return !!u && (type === 'items' || type === 'topups') && sectionAllowed(u, type); },
       gameAllowed: async () => { const u = await store.findOne('users', { id: userId }); return (id) => !!u && gameAllowed(u, id, kind); },

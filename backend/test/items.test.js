@@ -109,3 +109,23 @@ test('a server that is not in real mode never calls Eldorado for items', async (
   app.ctx.items = undefined; // the normal service: fake mode, no fetch given
   assert.equal((await c.post('/api/me/pricing/items/refresh')).body.error, 'eldorado_off');
 });
+
+test('My items reads every page (12 pages of 50 = 600 items), not only the first 10', async () => {
+  const { c, w } = await setup('it-pages@example.com');
+  const wide = (n) => ({ ...mine(10 + n), id: `bbbbbbbb-0000-0000-0000-${String(n).padStart(12, '0')}` });
+  const asked = [];
+  const base = w.fetch;
+  w.fetch = async (url, init) => {
+    const m = String(url).match(/me\/offers\?.*pageIndex=(\d+)/);
+    if (init.method === 'GET' && m) {
+      const page = Number(m[1]); asked.push(page);
+      return ok({ results: Array.from({ length: page === 12 ? 0 + 50 : 50 }, (_, i) => wide(page * 100 + i)), totalPages: 12 });
+    }
+    return base(url, init);
+  };
+  app.ctx.items = createItemsService(app.ctx, { fetchImpl: w.fetch, now: () => w.clock, sleep: async (ms) => { w.clock += ms; } });
+  const r = await c.post('/api/me/pricing/items/refresh');
+  assert.equal(r.status, 200);
+  assert.equal(r.body.items.length, 600);
+  assert.deepEqual(asked, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+});
