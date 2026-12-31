@@ -127,3 +127,27 @@ test('admin can set a note and a new password; the new password works and old se
   assert.equal((await uc.post('/api/auth/refresh')).status, 401);
   assert.equal((await app.client().post('/api/auth/login', { email, password: 'brand-new-pass-1' })).status, 200);
 });
+
+test('account history: who did what, in words, per account and globally; expiry comes from the dates', async () => {
+  const { c } = await seedAdmin(app, { email: 'hist@example.com', roleName: 'Hist' });
+  const { c: uc, email } = await registerUser(app, 'histuser@example.com');
+  const row = (await c.get('/api/admin/users?q=histuser')).body.users[0];
+  await c.patch(`/api/admin/users/${row.id}`, { subscriptionEndsAt: '2099-12-31T00:00:00Z', note: 'vip' });
+  await c.patch(`/api/admin/users/${row.id}`, { permissions: { boost: false, items: true, topups: false, importer: false, games: [] } });
+  await c.patch(`/api/admin/users/${row.id}`, { trialEndsAt: '2020-01-01T00:00:00Z', status: 'banned' });
+  await c.patch(`/api/admin/users/${row.id}`, { password: 'another-pass-123' });
+  const h = (await c.get(`/api/admin/users/${row.id}/history`)).body.events;
+  const has = (re) => h.find((e) => re.test(e.summary));
+  assert.ok(has(/Registered and confirmed/), 'registered'); assert.equal(has(/Registered/).by.kind, 'user');
+  assert.ok(has(/Paid time changed from cleared to permanent/)); assert.equal(has(/Paid time/).by.email, 'hist@example.com');
+  assert.ok(has(/Note changed/)); assert.ok(has(/Permissions changed: Boost off/)); assert.ok(has(/Account disabled/));
+  assert.ok(has(/Password set by admin/)); assert.ok(has(/Free trial ended/)); assert.equal(has(/Free trial ended/).derived, true);
+  const g = (await c.get('/api/admin/activity?kind=security')).body;
+  assert.ok(g.events.length >= 1 && g.events.every((e) => e.kind === 'security'));
+  const q = (await c.get('/api/admin/activity?q=histuser@example.com')).body;
+  assert.ok(q.total >= 6 && q.events.every((e) => e.userEmail === 'histuser@example.com'));
+  assert.equal((await uc.get('/api/admin/activity')).status, 401);
+  const { c: noRead } = await seedAdmin(app, { email: 'nolog@example.com', roleName: 'NoLog', permissions: ['limits.read'] });
+  assert.equal((await noRead.get('/api/admin/activity')).status, 403);
+  assert.equal(email, 'histuser@example.com');
+});

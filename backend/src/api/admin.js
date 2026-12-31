@@ -4,6 +4,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { bad, email, notFound, password, str, forbidden, unauthorized, conflict } from '../lib/http.js';
 import { requireRealm, revokeAll } from '../lib/session.js';
+import { accountHistory, adminBy, listActivity, logEvent } from '../services/accountLog.js';
 import { loadAdminAccess, PERMISSIONS, SECTIONS } from '../services/rbac.js';
 import { adminUserRow, publicAdmin } from './present.js';
 import { accessState, getDefaults, saveDefaults } from '../services/defaults.js';
@@ -40,6 +41,27 @@ const sectionList = (v) => {
   return v;
 };
 
+const day = (d) => (d ? new Date(d).toISOString().slice(0, 10) : 'none');
+const endText = (d) => (!d ? 'cleared' : new Date(d).getFullYear() >= 2090 ? 'permanent' : day(d));
+const AREA_NAMES = { boost: 'Boost', items: 'Items', topups: 'Top-ups', importer: 'Importer' };
+// What an admin change did, as readable lines [action, text].
+function changeLines(before, set) {
+  const out = [];
+  if (set.status && set.status !== before.status) out.push(set.status === 'banned' ? ['account.disabled', 'Account disabled (signed out everywhere)'] : ['account.enabled', 'Account enabled']);
+  if (set.trialEndsAt !== undefined && String(set.trialEndsAt) !== String(before.trialEndsAt ?? null)) out.push(['access.trial', `Trial end changed from ${endText(before.trialEndsAt)} to ${endText(set.trialEndsAt)}`]);
+  if (set.subscriptionEndsAt !== undefined && String(set.subscriptionEndsAt) !== String(before.subscriptionEndsAt ?? null)) out.push(['access.paid', `Paid time changed from ${endText(before.subscriptionEndsAt)} to ${endText(set.subscriptionEndsAt)}`]);
+  if (set.permissions) {
+    const a = before.permissions || {}; const b = set.permissions;
+    const parts = Object.entries(AREA_NAMES).flatMap(([k, n]) => (!!a[k] !== !!b[k] ? [`${n} ${b[k] ? 'on' : 'off'}`] : []));
+    if (Object.keys(b).some((k) => /^games/.test(k) && JSON.stringify(a[k] ?? null) !== JSON.stringify(b[k]))) parts.push('game lists changed');
+    if (parts.length) out.push(['access.permissions', `Permissions changed: ${parts.join(', ')}`]);
+  }
+  if (set.note !== undefined && set.note !== (before.note || '')) out.push(['account.note', 'Note changed']);
+  if (set.passwordHash) out.push(['security.password', 'Password set by admin (signed out everywhere)']);
+  if (!out.length) out.push(['account.update', 'Saved with no change']);
+  return out;
+}
+
 export function adminRouter(ctx) {
   const r = Router();
   const { store, cfg } = ctx;
@@ -49,7 +71,8 @@ export function adminRouter(ctx) {
     if (!p.includes(perm)) throw forbidden('missing_permission');
     next();
   }];
-  const audit = (req, action, target) => store.insert('audit', { at: new Date(), adminId: req.admin.id, action, target: target ?? null });
+  // Every admin action is written to the account log with a readable line and who did it. userId = the account it is about (or null).
+  const audit = (req, action, summary, userId = null) => logEvent(store, { userId, action, summary, by: adminBy(req) });
 
   r.get('/meta', signedIn, (_req, res) => res.json({ permissions: PERMISSIONS, sections: SECTIONS }));
 
@@ -59,7 +82,7 @@ export function adminRouter(ctx) {
   r.put('/worker', ...need('settings.write'), async (req, res) => {
     if (typeof req.body.enabled !== 'boolean') throw bad('invalid_value');
     await setKillSwitch(store, req.body.enabled);
-    await audit(req, req.body.enabled ? 'worker.on' : 'worker.off');
+    await audit(req, req.body.enabled ? 'worker.on' : 'worker.off', req.body.enabled ? 'Engine switched on (all bots may run)' : 'Engine switched off (every bot stopped)');
     res.json(await workerInfo());
   });
 
@@ -119,7 +142,7 @@ export function adminRouter(ctx) {
       trialEndsAt: b.trialEndsAt !== undefined ? date(b.trialEndsAt) : new Date(Date.now() + d.trialDays * 86400000),
       subscriptionEndsAt: b.subscriptionEndsAt !== undefined ? date(b.subscriptionEndsAt) : null,
     });
-    await audit(req, 'user.create', user.id);
+    await audit(req, 'account.created', `Account created by admin. ${user.trialEndsAt ? 'Trial until ' + day(user.trialEndsAt) + '.' : ''}${user.subscriptionEndsAt ? ' Paid until ' + day(user.subscriptionEndsAt) + '.' : ''}`.trim(), user.id);
     res.status(201).json({ user: adminUserRow(user) });
   });
   r.get('/users/:id', ...need('users.read'), async (req, res) => {
@@ -145,7 +168,7 @@ export function adminRouter(ctx) {
     if (b.subscriptionEndsAt !== undefined) set.subscriptionEndsAt = date(b.subscriptionEndsAt);
     await store.update('users', { id: u.id }, set);
     if (set.status === 'banned' || set.passwordHash) await revokeAll(store, 'user', u.id);
-    await audit(req, 'user.update', u.id);
+    for (const [action, text] of changeLines(u, set)) await audit(req, action, text, u.id);
     res.json({ user: adminUserRow(await store.findOne('users', { id: u.id })) });
   });
 
@@ -154,9 +177,17 @@ export function adminRouter(ctx) {
     const u = await store.findOne('users', { id: req.params.id });
     if (!u) throw notFound();
     await revokeAll(store, 'user', u.id);
-    await audit(req, 'user.logout', u.id);
+    await audit(req, 'security.logout', 'Signed out on every device by admin', u.id);
     res.json({ ok: true });
   });
+
+  // The history of one account, and the log of everything.
+  r.get('/users/:id/history', ...need('users.read'), async (req, res) => {
+    const u = await store.findOne('users', { id: req.params.id });
+    if (!u) throw notFound();
+    res.json({ events: await accountHistory(store, u) });
+  });
+  r.get('/activity', ...need('users.read'), async (req, res) => res.json(await listActivity(store, req.query)));
 
   // ----- defaults for new accounts
   r.get('/defaults', ...need('settings.read'), async (_req, res) => res.json({ defaults: await getDefaults(store, cfg) }));
@@ -164,7 +195,7 @@ export function adminRouter(ctx) {
     const trialDays = Number(req.body.trialDays);
     if (!Number.isInteger(trialDays) || trialDays < 0 || trialDays > 365) throw bad('invalid_trial_days');
     await saveDefaults(store, { trialDays, permissions: permissions(req.body.permissions) });
-    await audit(req, 'defaults.update');
+    await audit(req, 'defaults.update', `New account defaults changed (trial ${trialDays} days)`);
     res.json({ defaults: await getDefaults(store, cfg) });
   });
 
@@ -188,13 +219,15 @@ export function adminRouter(ctx) {
     });
   });
   r.post('/store-claims/:id/approve', ...need('stores.approve'), async (req, res) => {
+    const claim = await store.findOne('storeClaims', { id: req.params.id });
     const out = await approveClaim(store, req.params.id, req.admin.id);
-    await audit(req, 'claim.approve', req.params.id);
+    await audit(req, 'store.claim.approve', `Store request approved: ${claim?.storeName || ''}`.trim(), claim?.userId || null);
     res.json({ ok: true, ...out });
   });
   r.post('/store-claims/:id/reject', ...need('stores.approve'), async (req, res) => {
+    const claim = await store.findOne('storeClaims', { id: req.params.id });
     await rejectClaim(store, req.params.id, req.admin.id);
-    await audit(req, 'claim.reject', req.params.id);
+    await audit(req, 'store.claim.reject', `Store request rejected: ${claim?.storeName || ''}`.trim(), claim?.userId || null);
     res.json({ ok: true });
   });
 
@@ -209,7 +242,7 @@ export function adminRouter(ctx) {
   r.post('/roles', ...need('admins.manage'), async (req, res) => {
     try {
       const role = await store.insert('roles', { name: str(req.body.name, 'name', { max: 60 }), permissions: permList(req.body.permissions), createdAt: new Date() });
-      await audit(req, 'role.create', role.id);
+      await audit(req, 'role.create', `Role created: ${role.name}`);
       res.status(201).json({ role });
     } catch (e) {
       if (e instanceof DuplicateKeyError) throw conflict('role_exists');
@@ -223,7 +256,7 @@ export function adminRouter(ctx) {
     if (req.body.permissions !== undefined) set.permissions = permList(req.body.permissions);
     if (req.body.name !== undefined) set.name = str(req.body.name, 'name', { max: 60 });
     await store.update('roles', { id: role.id }, set);
-    await audit(req, 'role.update', role.id);
+    await audit(req, 'role.update', `Role changed: ${role.name}`);
     res.json({ role: await store.findOne('roles', { id: role.id }) });
   });
 
@@ -239,7 +272,7 @@ export function adminRouter(ctx) {
         email: email(req.body.email), passwordHash: await bcrypt.hash(password(req.body.password), cfg.bcryptRounds),
         roleId: role.id, sections: sectionList(req.body.sections), status: 'active', createdAt: new Date(),
       });
-      await audit(req, 'admin.create', a.id);
+      await audit(req, 'admin.create', `Admin account added: ${a.email} (role ${role.name})`);
       res.status(201).json({ admin: await publicAdmin(store, a) });
     } catch (e) {
       if (e instanceof DuplicateKeyError) throw conflict('admin_exists');
@@ -262,7 +295,7 @@ export function adminRouter(ctx) {
     }
     await store.update('admins', { id: a.id }, set);
     if (set.status === 'disabled') await revokeAll(store, 'admin', a.id);
-    await audit(req, 'admin.update', a.id);
+    await audit(req, 'admin.update', `Admin account changed: ${a.email}`);
     res.json({ admin: await publicAdmin(store, await store.findOne('admins', { id: a.id })) });
   });
   return r;
