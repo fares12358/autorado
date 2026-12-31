@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FiPause, FiPlay, FiRefreshCw, FiTrash2, FiX } from 'react-icons/fi';
 import { api, errorCode } from '../../../api/client.js';
 import { messageFor } from '../../../lib/messages.js';
-import { Alert, Badge, Button, Modal, IconButton, Select, SetRow, Switch, Toast } from '../../../components/ui/index.js';
+import { Alert, Badge, Button, Modal, IconButton, Select, SetRow, Switch, Thumb, Toast } from '../../../components/ui/index.js';
 import { PageTitle } from '../../../components/layout/PageTitle.jsx';
 import { Pager } from '../../../components/Pager.jsx';
 import { StatusBar, clock, useTick } from '../../../components/StatusBar.jsx';
@@ -181,7 +181,7 @@ export default function PricingPage({ kind, view = 'list' }) {
             return (
               <div key={x.id} className="grid gap-1 rounded-xl border border-line bg-card p-3">
                 <div className="grid items-center gap-3 sm:grid-cols-[1fr_auto_auto_auto]">
-                  <div className="min-w-0"><b className="block truncate">{x.title}</b><small className="text-mut">{x.game} · qty {x.qty ?? '–'}</small></div>
+                  <div className="flex min-w-0 items-center gap-3"><Thumb name={x.image} /><div className="min-w-0"><b className="block truncate">{x.title}</b><small className="text-mut">{x.game} · qty {x.qty ?? '–'}</small></div></div>
                   <span className="font-ui font-bold">{money(x.usd ?? x.price)}</span>
                   <Badge tone={isPaused ? 'warn' : /active/i.test(x.state) ? 'ok' : undefined}>{x.state || '–'}</Badge>
                   <div className="flex items-center gap-2">
@@ -212,9 +212,12 @@ export default function PricingPage({ kind, view = 'list' }) {
             return (
               <div key={id} className="grid gap-1 rounded-xl border border-line bg-card px-3 py-2">
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 xl:flex-nowrap">
-                  <div className="order-1 min-w-0 flex-1 basis-40 xl:order-none xl:basis-56">
-                    <b className="block truncate leading-tight">{o?.title || it.title || (r.gone && r.gone.title) || id}</b>
-                    <small className="block truncate text-mut">{o?.game || it.game || ''}{o?.state && !/active/i.test(o.state) ? ` · ${o.state}` : ''}</small>
+                  <div className="order-1 flex min-w-0 flex-1 basis-40 items-center gap-3 xl:order-none xl:basis-56">
+                    <Thumb name={o?.image} size={40} />
+                    <div className="min-w-0">
+                      <b className="block truncate leading-tight">{o?.title || it.title || (r.gone && r.gone.title) || id}</b>
+                      <small className="block truncate text-mut">{o?.game || it.game || ''}{o?.state && !/active/i.test(o.state) ? ` · ${o.state}` : ''}</small>
+                    </div>
                   </div>
                   <div className="order-3 flex basis-full flex-wrap items-center gap-x-5 gap-y-1 xl:order-none xl:basis-auto xl:flex-nowrap">
                     <Stat label="Your price">{money(r.current ?? o?.usd ?? o?.price)}</Stat>
