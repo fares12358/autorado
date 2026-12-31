@@ -10,3 +10,4 @@ export { Switch, Seg, SetRow } from './Switch.jsx';
 export { Select } from './Select.jsx';
 export { Toast } from './Toast.jsx';
 export { ProgressBar } from './ProgressBar.jsx';
+export { Thumb } from './Thumb.jsx';
