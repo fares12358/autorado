@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { FiBell, FiCheck, FiStar, FiClock, FiDollarSign, FiMail, FiMessageCircle, FiShield, FiUploadCloud, FiTrendingUp, FiShoppingBag } from 'react-icons/fi';
+import { FiBell, FiInbox, FiPackage, FiUsers, FiCpu, FiUser, FiGift, FiCheck, FiStar, FiClock, FiDollarSign, FiMail, FiMessageCircle, FiShield, FiUploadCloud, FiTrendingUp, FiShoppingBag } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
 import { Logo } from '../components/ui/index.js';
+import { userAuth } from '../auth/makeAuth.jsx';
 import { useFetch } from '../lib/hooks.js';
 
 // Game icons are small local files (src/assets/games/<game-name>.webp or .svg). A game without one gets a letter badge.
@@ -53,25 +54,25 @@ const SERVICES = [
   { icon: FiShoppingBag, title: 'Top-ups pricing', games: 3, items: ['Stay first in the listing', 'Own switch and log', 'Floor, ceiling and step'] },
 ];
 
-// The logo as a faint square turning on its X and Z axes (three layers give it depth), plus a flat 2D copy.
-function LogoBackdrop({ className = '', strength = 1 }) {
-  const layers = [[-60, 0.05], [-20, 0.08], [20, 0.12]];
+// The logo as a faint, still picture in the page background.
+function LogoBackdrop({ className = '' }) {
   return (
     <div aria-hidden="true" className={`pointer-events-none overflow-hidden ${className}`}>
-      <div className="lp-stage absolute -end-24 top-1/2 size-[34rem] -translate-y-1/2 md:-end-10 md:size-[44rem]">
-        <div className="lp-turn relative size-full">
-          {layers.map(([z, o]) => (
-            <div key={z} className="lp-layer" style={{ transform: `translateZ(${z}px)`, opacity: o * strength }}>
-              <img src="/brand/mark.svg" alt="" className="size-full" draggable="false" />
-            </div>
-          ))}
-          <div className="lp-layer rounded-[22%] border-2 border-acc" style={{ opacity: 0.14 * strength }} />
-        </div>
-      </div>
-      <img src="/brand/mark.svg" alt="" draggable="false" className="absolute -start-16 bottom-8 size-64 -rotate-12 opacity-[0.05] md:size-80" style={{ opacity: 0.05 * strength }} />
+      <img src="/brand/mark.svg" alt="" draggable="false" className="absolute -end-24 top-1/2 size-[34rem] -translate-y-1/2 opacity-[0.06] md:-end-10 md:size-[44rem]" />
+      <img src="/brand/mark.svg" alt="" draggable="false" className="absolute -start-16 bottom-8 size-64 -rotate-12 opacity-[0.05] md:size-80" />
     </div>
   );
 }
+
+const SOON = [
+  [FiInbox, 'Messages box', 'One chat box for all your messages, boosting and orders.'],
+  [FiPackage, 'Your orders', 'See and follow all your orders in one place.'],
+  [FiUsers, 'Team', 'Your team can use your Eldorado account without opening it through our system.'],
+  [FiCpu, 'AI chat bot', 'An AI bot that answers your chats for you.'],
+  [FiUser, 'Accounts', 'Manage your Eldorado accounts.'],
+  [FiDollarSign, 'Currency', 'Currency offers and pricing.'],
+  [FiGift, 'Gift cards', 'Gift card offers and pricing.'],
+];
 
 function Games() {
   const { data } = useFetch('/api/public/games');
@@ -95,36 +96,49 @@ function Games() {
           </div>
         ))}
       </div>
-      <p className="mt-6 text-sm">Your game is missing? <a href={WHATSAPP_LINK} className="font-bold underline" target="_blank" rel="noreferrer">Message us on WhatsApp</a> or <a href={`mailto:${EMAIL}`} className="font-bold underline">send an email</a>.</p>
+      <div className="mt-6 flex flex-col items-start justify-between gap-4 rounded-2xl border border-line bg-card p-5 sm:flex-row sm:items-center sm:p-6">
+        <div>
+          <h3 className="text-lg">Your game is missing?</h3>
+          <p className="mt-1 text-sm text-mut">Tell us which game you need and we will add it.</p>
+        </div>
+        <div className="flex w-full flex-col gap-2 min-[420px]:flex-row sm:w-auto">
+          <a href={WHATSAPP_LINK} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-2 rounded-lg bg-acc px-5 py-2.5 font-ui text-sm font-extrabold text-ink hover:brightness-105"><FaWhatsapp />WhatsApp</a>
+          <a href={`mailto:${EMAIL}`} className="inline-flex items-center justify-center gap-2 rounded-lg border-[1.5px] border-tx px-5 py-2.5 font-ui text-sm font-extrabold hover:bg-card2"><FiMail />Email</a>
+        </div>
+      </div>
     </section>
   );
 }
 
 export default function Landing() {
+  const { account } = userAuth.useAuth();
   return (
     <div className="relative min-h-screen overflow-x-clip bg-surface">
-      <LogoBackdrop className="fixed inset-0 z-0" strength={0.6} />
+      <LogoBackdrop className="fixed inset-0 z-0" />
       <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-3 sm:px-4 sm:py-4">
         <Logo className="h-6 shrink-0 min-[360px]:h-7 sm:h-9" />
         <nav className="flex min-w-0 items-center gap-0.5 sm:gap-2">
           <a href="#pricing" className="rounded-lg px-1.5 py-2 min-[360px]:px-2 text-[13px] hover:bg-card2 sm:px-3 sm:text-sm">Pricing</a>
-          <Link to="/dashboard/login" className="rounded-lg px-1.5 py-2 min-[360px]:px-2 text-[13px] hover:bg-card2 sm:px-3 sm:text-sm">Sign in</Link>
-          <Link to={REGISTER} className="whitespace-nowrap rounded-lg bg-acc px-2.5 py-2 font-ui text-[13px] font-extrabold text-ink hover:brightness-105 sm:px-4 sm:text-sm"><span className="min-[400px]:hidden">Free trial</span><span className="hidden min-[400px]:inline">Start free trial</span></Link>
+          {account ? (
+            <Link to="/dashboard" className="whitespace-nowrap rounded-lg bg-acc px-3 py-2 font-ui text-[13px] font-extrabold text-ink hover:brightness-105 sm:px-4 sm:text-sm">My store</Link>
+          ) : (<>
+            <Link to="/dashboard/login" className="rounded-lg px-1.5 py-2 min-[360px]:px-2 text-[13px] hover:bg-card2 sm:px-3 sm:text-sm">Sign in</Link>
+            <Link to={REGISTER} className="whitespace-nowrap rounded-lg bg-acc px-2.5 py-2 font-ui text-[13px] font-extrabold text-ink hover:brightness-105 sm:px-4 sm:text-sm"><span className="min-[400px]:hidden">Free trial</span><span className="hidden min-[400px]:inline">Start free trial</span></Link>
+          </>)}
         </nav>
       </header>
 
-      <section className="relative z-10 flex min-h-[calc(100svh-4.25rem)] items-center overflow-hidden bg-side text-white">
-        <LogoBackdrop className="absolute inset-0" strength={1.3} />
+      <section className="relative z-10 flex min-h-[calc(100svh-4.25rem)] items-center overflow-hidden">
         <div className="relative mx-auto w-full max-w-6xl px-4 py-12 sm:py-16 md:py-24">
           <motion.h1 initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="max-w-3xl text-3xl leading-tight min-[360px]:text-4xl md:text-6xl">
             Answer every Eldorado request <span className="text-acc">in seconds.</span>
           </motion.h1>
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }} className="mt-5 max-w-2xl text-base text-white/75 sm:text-lg">
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }} className="mt-5 max-w-2xl text-base text-mut sm:text-lg">
             Autorado prices your boosting requests with your own rules, sends the offer and the chat message, keeps your items and top-ups at the top of the listing, and tells you on Telegram or Discord.
           </motion.p>
           <div className="mt-8 flex flex-col gap-3 min-[420px]:flex-row min-[420px]:flex-wrap">
             <Link to={REGISTER} className="rounded-lg bg-acc px-6 py-3 text-center font-ui font-extrabold text-ink hover:brightness-105">Start 7-day free trial</Link>
-            <a href="#features" className="rounded-lg border border-white/25 px-6 py-3 text-center hover:bg-white/10">See what it does</a>
+            <a href="#features" className="rounded-lg border-[1.5px] border-tx px-6 py-3 text-center hover:bg-card2">See what it does</a>
           </div>
         </div>
       </section>
@@ -139,6 +153,19 @@ export default function Landing() {
               <h3 className="text-base">{title}</h3>
               <p className="mt-2 text-sm text-mut">{text}</p>
             </motion.article>
+          ))}
+        </div>
+      </section>
+
+      <section id="soon" className="relative z-10 mx-auto max-w-6xl px-4 pb-4 sm:pb-8">
+        <h2 className="flex flex-wrap items-center gap-3 text-2xl sm:text-3xl">Coming soon <span className="rounded-full bg-acc px-3 py-0.5 font-ui text-xs font-extrabold text-ink">NEW</span></h2>
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {SOON.map(([Icon, title, text]) => (
+            <article key={title} className="rounded-2xl border border-dashed border-line bg-card/90 p-5">
+              <span className="mb-3 grid size-10 place-items-center rounded-lg bg-card2 text-acc-t"><Icon /></span>
+              <h3 className="text-base">{title}</h3>
+              <p className="mt-2 text-sm text-mut">{text}</p>
+            </article>
           ))}
         </div>
       </section>

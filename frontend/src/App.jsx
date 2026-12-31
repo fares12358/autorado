@@ -83,7 +83,7 @@ function AdminArea() {
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Landing />} />
+      <Route path="/" element={<userAuth.Provider><Landing /></userAuth.Provider>} />
       <Route path="/dashboard/*" element={<DashboardArea />} />
       <Route path="/admin/*" element={<AdminArea />} />
       <Route path="*" element={<Navigate to="/" replace />} />
