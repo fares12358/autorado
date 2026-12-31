@@ -138,8 +138,8 @@ export default function Landing() {
         </nav>
       </header>
 
-      <section className="relative z-10 flex min-h-[calc(100svh-4.25rem)] items-center overflow-hidden">
-        <div className="relative mx-auto w-full max-w-6xl px-4 py-12 sm:py-16 md:py-24">
+      <section className="relative z-10 flex min-h-[calc(66svh-4.25rem)] items-center overflow-hidden">
+        <div className="relative mx-auto w-full max-w-6xl px-4 py-12 sm:py-14 md:py-20">
           <motion.h1 initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="max-w-3xl text-3xl leading-tight min-[360px]:text-4xl md:text-6xl">
             Answer every Eldorado request <span className="text-acc">in seconds.</span>
           </motion.h1>
