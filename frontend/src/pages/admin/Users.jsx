@@ -81,6 +81,10 @@ export function UserPage() {
   return <UserForm key={id || 'new'} id={id} data={info.data} defaults={defs.data?.defaults} canWrite={canWrite} onDone={() => nav('/admin/users')} />;
 }
 
+const randomPass = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789'[b % 54]).join('');
+
+function Row({ label, children }) { return <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-mut">{label}</span><span className="text-end">{children}</span></div>; }
+
 function UserForm({ id, data, defaults, canWrite, onDone }) {
   const user = data?.user;
   const [email, setEmail] = useState('');
@@ -88,32 +92,63 @@ function UserForm({ id, data, defaults, canWrite, onDone }) {
   const [perm, setPerm] = useState(user?.permissions || structuredClone(defaults?.permissions || EMPTY_PERM));
   const [trial, setTrial] = useState(user ? toDateInput(user.access.trialEndsAt) : toDateInput(new Date(Date.now() + (defaults?.trialDays ?? 7) * 86400000)));
   const [sub, setSub] = useState(user ? toDateInput(user.access.subscriptionEndsAt) : '');
-  const [done, setDone] = useState('');
-  const body = (extra = {}) => ({ permissions: perm, trialEndsAt: fromDateInput(trial), subscriptionEndsAt: fromDateInput(sub), ...extra });
+  const [note, setNote] = useState(user?.note || '');
+  const [cur, setCur] = useState(user);
+  const [msg, setMsg] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [shownPw, setShownPw] = useState('');
+  const body = (extra = {}) => ({ permissions: perm, trialEndsAt: fromDateInput(trial), subscriptionEndsAt: fromDateInput(sub), note, ...extra });
   const save = useAction(async (extra = {}) => {
     if (id) await api.patch(`/api/admin/users/${id}`, body(extra));
     else await api.post('/api/admin/users', body({ email: email.trim().toLowerCase(), password: pw }));
     onDone();
   });
-  const logout = useAction(async () => { await api.post(`/api/admin/users/${id}/logout`); setDone('Signed out on every device.'); });
+  // Quick actions save at once and stay on the page.
+  const quick = useAction(async (patch, done) => {
+    const { data: d } = await api.patch(`/api/admin/users/${id}`, patch);
+    setCur(d.user); setSub(toDateInput(d.user.access.subscriptionEndsAt)); setTrial(toDateInput(d.user.access.trialEndsAt)); setMsg(done);
+  });
+  const logout = useAction(async () => { await api.post(`/api/admin/users/${id}/logout`); setMsg('Signed out on every device.'); });
+  const setPassword = useAction(async () => { await api.patch(`/api/admin/users/${id}`, { password: newPw }); setShownPw(newPw); setNewPw(''); setMsg('Password changed. The user is signed out everywhere.'); });
   const extend = (days) => {
-    const cur = sub && new Date(sub) > new Date() ? new Date(sub) : new Date();
-    cur.setDate(cur.getDate() + days);
-    setSub(cur.toISOString().slice(0, 10));
+    const base = cur.access.subscriptionEndsAt && new Date(cur.access.subscriptionEndsAt) > new Date() ? new Date(cur.access.subscriptionEndsAt) : new Date();
+    base.setDate(base.getDate() + days);
+    return quick.run({ subscriptionEndsAt: base.toISOString() }, `Paid time extended to ${fmtDay(base)}.`);
   };
   const setup = data?.setup;
+  const s = cur ? statusOf(cur) : null;
+  const copy = (t) => navigator.clipboard?.writeText(t).then(() => setMsg('Copied.'));
   return (
     <>
-      <PageTitle title={id ? user.email : 'Add user'}><Link to="/admin/users" className="text-sm underline">Back to users</Link></PageTitle>
+      <PageTitle title={id ? cur.email : 'Add user'}><Link to="/admin/users" className="text-sm underline">Back to users</Link></PageTitle>
       <div className="grid gap-4">
         {id && (
           <Card title="Account">
-            <div className="grid gap-1 text-sm">
-              <div className="flex justify-between"><span className="text-mut">Status</span><Badge tone={user.status === 'active' ? 'ok' : user.status === 'banned' ? 'err' : 'idle'}>{user.status}</Badge></div>
-              <div className="flex justify-between"><span className="text-mut">Store</span><b>{setup.store?.name || (setup.pendingClaim ? `${setup.pendingClaim.storeName} (waiting)` : '—')}</b></div>
-              <div className="flex justify-between"><span className="text-mut">Eldorado keys</span><span>{setup.credentials ? setup.credentials.status : 'none'}</span></div>
-              <div className="flex items-center justify-between gap-2"><span className="text-mut">Bots</span><BotBadges bots={data.bots} /></div>
-              {data.bot.games.length > 0 && <div className="flex justify-between gap-2"><span className="text-mut">Boost games</span><span className="text-end">{data.bot.games.join(', ')}</span></div>}
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <Badge tone={STATUS[s][0]}>{STATUS[s][1]}</Badge>
+              <Badge tone={{ trial: 'warn', subscribed: 'ok', expired: 'err' }[cur.access.state]}>{{ trial: 'Trial', subscribed: 'Paid', expired: 'Ended' }[cur.access.state]}</Badge>
+              <span className="text-sm text-mut">Added {fmtDay(cur.createdAt)}</span>
+              <Button size="sm" onClick={() => copy(cur.email)}>Copy email</Button>
+            </div>
+            <div className="grid gap-2 text-sm md:grid-cols-2 md:gap-x-10">
+              <Row label="Access ends"><b>{isPermanent(cur) ? 'Permanent' : fmtDay(endOf(cur))}</b>{!isPermanent(cur) && <span className="ms-2 text-mut">{endText(cur)}</span>}</Row>
+              <Row label="Store"><b>{setup.store?.name || (setup.pendingClaim ? `${setup.pendingClaim.storeName} (waiting)` : '—')}</b></Row>
+              <Row label="Eldorado keys">{setup.credentials ? setup.credentials.status : 'none'}</Row>
+              <Row label="Bots"><BotBadges bots={data.bots} /></Row>
+              {data.bot.games.length > 0 && <Row label="Boost games">{data.bot.games.join(', ')}</Row>}
+            </div>
+          </Card>
+        )}
+        {id && canWrite && (
+          <Card title="Quick actions">
+            <p className="mb-2 text-sm text-mut">These save at once.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm text-mut">Extend paid time:</span>
+              {[[7, '+7 days'], [30, '+30 days'], [365, '+1 year']].map(([d, n]) => <Button key={d} size="sm" disabled={quick.loading} onClick={() => extend(d)}>{n}</Button>)}
+              <Button size="sm" onClick={() => quick.run({ subscriptionEndsAt: '2099-12-31T23:59:59Z' }, 'Access is now permanent.')}>Permanent</Button>
+              <span className="mx-1 hidden h-6 w-px bg-line sm:block" />
+              <Button size="sm" variant={cur.status === 'banned' ? 'primary' : 'danger'} onClick={() => quick.run({ status: cur.status === 'banned' ? 'active' : 'banned' }, cur.status === 'banned' ? 'Account enabled.' : 'Account disabled and signed out.')}>{cur.status === 'banned' ? 'Enable account' : 'Disable account'}</Button>
+              <Button size="sm" loading={logout.loading} onClick={() => logout.run()}>Sign out everywhere</Button>
             </div>
           </Card>
         )}
@@ -126,24 +161,31 @@ function UserForm({ id, data, defaults, canWrite, onDone }) {
             <p className="mt-2 text-xs text-mut">The account is active at once, no email code. Tell the user the password; they can change it on the Account page.</p>
           </Card>
         )}
+        {id && canWrite && (
+          <Card title="Password">
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="min-w-56 flex-1"><Input label="New password (8 characters or more)" autoComplete="new-password" value={newPw} onChange={(e) => setNewPw(e.target.value)} /></div>
+              <Button onClick={() => setNewPw(randomPass())}>Generate</Button>
+              <Button variant="primary" disabled={newPw.length < 8} loading={setPassword.loading} onClick={() => setPassword.run()}>Set password</Button>
+            </div>
+            {shownPw && <p className="mt-3 rounded-lg bg-card2 p-3 text-sm">New password: <b className="font-mono">{shownPw}</b> <Button size="sm" onClick={() => copy(shownPw)}>Copy</Button><br /><span className="text-mut">It is shown only now. Send it to the user.</span></p>}
+            <Alert tone="error">{setPassword.error}</Alert>
+          </Card>
+        )}
         <Card title="What this account can use"><PermissionsEditor value={perm} onChange={setPerm} /></Card>
         <Card title="Time">
           <div className="grid grid-cols-2 gap-3">
             <Input label="Trial ends" type="date" value={trial} onChange={(e) => setTrial(e.target.value)} />
             <Input label="Paid until" type="date" value={sub} onChange={(e) => setSub(e.target.value)} />
           </div>
-          {canWrite && <div className="mt-3 flex flex-wrap items-center gap-2 text-sm"><span className="text-mut">Extend paid time:</span>
-            <Button size="sm" onClick={() => extend(30)}>+30 days</Button><Button size="sm" onClick={() => extend(365)}>+1 year</Button>
-            <Button size="sm" onClick={() => setSub('2099-12-31')}>Permanent</Button><Button size="sm" onClick={() => setSub('')}>Clear</Button></div>}
+          {canWrite && <div className="mt-3 flex flex-wrap items-center gap-2 text-sm"><span className="text-mut">Quick set:</span>
+            <Button size="sm" onClick={() => setSub('2099-12-31')}>Permanent</Button><Button size="sm" onClick={() => setSub('')}>Clear paid time</Button></div>}
         </Card>
-        {done && <Alert tone="ok">{done}</Alert>}
-        <Alert tone="error">{logout.error}</Alert>
-        <Alert tone="error">{save.error}</Alert>
+        <Card title="Note"><Input label="Private note (only admins see it)" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} /></Card>
+        {msg && <Alert tone="ok">{msg}</Alert>}
+        <Alert tone="error">{quick.error || logout.error || save.error}</Alert>
         {canWrite ? (
-          <div className="flex flex-wrap justify-between gap-2">
-            <div className="flex gap-2">{id && <><Button variant="danger" onClick={() => save.run({ status: user.status === 'banned' ? 'active' : 'banned' })}>{user.status === 'banned' ? 'Unblock' : 'Block account'}</Button><Button loading={logout.loading} onClick={() => logout.run()}>Sign out everywhere</Button></>}</div>
-            <div className="flex gap-2"><Button onClick={onDone}>Cancel</Button><Button variant="primary" loading={save.loading} onClick={() => save.run()}>{id ? 'Save' : 'Add user'}</Button></div>
-          </div>
+          <div className="flex justify-end gap-2"><Button onClick={onDone}>Cancel</Button><Button variant="primary" loading={save.loading} onClick={() => save.run()}>{id ? 'Save changes' : 'Add user'}</Button></div>
         ) : <p className="text-sm text-mut">You can look but not change users.</p>}
       </div>
     </>

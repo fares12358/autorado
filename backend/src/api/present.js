@@ -23,6 +23,6 @@ export function adminUserRow(u) {
   return {
     id: u.id, email: u.email, status: u.status, language: u.language, permissions: u.permissions || null,
     access: { state: accessState(u), trialEndsAt: u.trialEndsAt || null, subscriptionEndsAt: u.subscriptionEndsAt || null },
-    createdAt: u.createdAt,
+    createdAt: u.createdAt, note: u.note || '',
   };
 }

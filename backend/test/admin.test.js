@@ -115,3 +115,15 @@ test('admin can add a user by hand, who can sign in at once', async () => {
   const u = app.client();
   assert.equal((await u.post('/api/auth/login', { email: 'hand@example.com', password: 'handpass123' })).status, 200);
 });
+
+test('admin can set a note and a new password; the new password works and old sessions end', async () => {
+  const { c } = await seedAdmin(app, { email: 'boss2@example.com', roleName: 'Boss2' });
+  const { c: uc, email } = await registerUser(app, 'notes@example.com');
+  const row = (await c.get('/api/admin/users?q=notes')).body.users[0];
+  const r = await c.patch(`/api/admin/users/${row.id}`, { note: '  paid by cash  ', password: 'brand-new-pass-1' });
+  assert.equal(r.status, 200); assert.equal(r.body.user.note, 'paid by cash');
+  assert.equal((await c.patch(`/api/admin/users/${row.id}`, { password: 'short' })).status, 400);
+  assert.equal((await c.patch(`/api/admin/users/${row.id}`, { note: 'x'.repeat(301) })).status, 400);
+  assert.equal((await uc.post('/api/auth/refresh')).status, 401);
+  assert.equal((await app.client().post('/api/auth/login', { email, password: 'brand-new-pass-1' })).status, 200);
+});
