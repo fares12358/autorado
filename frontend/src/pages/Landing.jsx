@@ -54,12 +54,22 @@ const SERVICES = [
   { icon: FiShoppingBag, title: 'Top-ups pricing', games: 3, items: ['Stay first in the listing', 'Own switch and log', 'Floor, ceiling and step'] },
 ];
 
-// The logo as a faint, still picture in the page background.
-function LogoBackdrop({ className = '' }) {
+// The logo as a faint square turning on its X and Z axes (three layers give it depth), plus a flat 2D copy.
+function LogoBackdrop({ className = '', strength = 1 }) {
+  const layers = [[-60, 0.05], [-20, 0.08], [20, 0.12]];
   return (
     <div aria-hidden="true" className={`pointer-events-none overflow-hidden ${className}`}>
-      <img src="/brand/mark.svg" alt="" draggable="false" className="absolute -end-24 top-1/2 size-[34rem] -translate-y-1/2 opacity-[0.06] md:-end-10 md:size-[44rem]" />
-      <img src="/brand/mark.svg" alt="" draggable="false" className="absolute -start-16 bottom-8 size-64 -rotate-12 opacity-[0.05] md:size-80" />
+      <div className="lp-stage absolute -end-24 top-1/2 size-[34rem] -translate-y-1/2 md:-end-10 md:size-[44rem]">
+        <div className="lp-turn relative size-full">
+          {layers.map(([z, o]) => (
+            <div key={z} className="lp-layer" style={{ transform: `translateZ(${z}px)`, opacity: o * strength }}>
+              <img src="/brand/mark.svg" alt="" className="size-full" draggable="false" />
+            </div>
+          ))}
+          <div className="lp-layer rounded-[22%] border-2 border-acc" style={{ opacity: 0.14 * strength }} />
+        </div>
+      </div>
+      <img src="/brand/mark.svg" alt="" draggable="false" className="absolute -start-16 bottom-8 size-64 -rotate-12 opacity-[0.05] md:size-80" style={{ opacity: 0.05 * strength }} />
     </div>
   );
 }
@@ -114,7 +124,7 @@ export default function Landing() {
   const { account } = userAuth.useAuth();
   return (
     <div className="relative min-h-screen overflow-x-clip bg-surface">
-      <LogoBackdrop className="fixed inset-0 z-0" />
+      <LogoBackdrop className="fixed inset-0 z-0" strength={0.6} />
       <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-3 sm:px-4 sm:py-4">
         <Logo className="h-6 shrink-0 min-[360px]:h-7 sm:h-9" />
         <nav className="flex min-w-0 items-center gap-0.5 sm:gap-2">
@@ -128,17 +138,17 @@ export default function Landing() {
         </nav>
       </header>
 
-      <section className="relative z-10 flex min-h-[calc(100svh-4.25rem)] items-center overflow-hidden">
+      <section className="relative z-10 flex min-h-[calc(100svh-4.25rem)] items-center overflow-hidden bg-side text-white">
         <div className="relative mx-auto w-full max-w-6xl px-4 py-12 sm:py-16 md:py-24">
           <motion.h1 initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="max-w-3xl text-3xl leading-tight min-[360px]:text-4xl md:text-6xl">
             Answer every Eldorado request <span className="text-acc">in seconds.</span>
           </motion.h1>
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }} className="mt-5 max-w-2xl text-base text-mut sm:text-lg">
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }} className="mt-5 max-w-2xl text-base text-white/75 sm:text-lg">
             Autorado prices your boosting requests with your own rules, sends the offer and the chat message, keeps your items and top-ups at the top of the listing, and tells you on Telegram or Discord.
           </motion.p>
           <div className="mt-8 flex flex-col gap-3 min-[420px]:flex-row min-[420px]:flex-wrap">
             <Link to={REGISTER} className="rounded-lg bg-acc px-6 py-3 text-center font-ui font-extrabold text-ink hover:brightness-105">Start 7-day free trial</Link>
-            <a href="#features" className="rounded-lg border-[1.5px] border-tx px-6 py-3 text-center hover:bg-card2">See what it does</a>
+            <a href="#features" className="rounded-lg border border-white/25 px-6 py-3 text-center hover:bg-white/10">See what it does</a>
           </div>
         </div>
       </section>
