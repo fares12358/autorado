@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FiPause, FiPlay, FiRefreshCw, FiTrash2, FiX } from 'react-icons/fi';
 import { api, errorCode } from '../../../api/client.js';
 import { messageFor } from '../../../lib/messages.js';
-import { Alert, Badge, Button, Modal, IconButton, Select, SetRow, Switch, Thumb, Toast } from '../../../components/ui/index.js';
+import { Alert, Badge, Button, Modal, IconButton, Seg, Select, SetRow, Switch, Thumb, Toast } from '../../../components/ui/index.js';
 import { PageTitle } from '../../../components/layout/PageTitle.jsx';
 import { Pager } from '../../../components/Pager.jsx';
 import { StatusBar, clock, useTick } from '../../../components/StatusBar.jsx';
@@ -245,6 +245,7 @@ export default function PricingPage({ kind, view = 'list' }) {
 
       {isAuto && tab === 'settings' && (
         <section className="rounded-xl border border-line bg-card px-4">
+          <SetRow title="Price type" help="Recommended follows the first seller in Eldorado's own list. Cheapest follows the seller with the lowest price. Both stay above your floor. Saves at once."><Seg label="Price type" value={d.priceBy || 'recommended'} onChange={(v) => call('priceBy', () => api.put(`${url}/price-by`, { by: v }))} options={[['recommended', 'Recommended'], ['cheapest', 'Cheapest']]} /></SetRow>
           <SetRow title="Bot runs every" help="Seconds between checks (30 to 300)."><NumberInput label="Seconds" step="1" value={cfg.runSeconds} onChange={(v) => edit((c) => { c.runSeconds = v; })} /></SetRow>
           <SetRow title={`Keep ${W.My} up to date`} help="Reads your list in the background."><Switch label="Keep list up to date" on={cfg.listOn !== false} onChange={(v) => edit((c) => { c.listOn = v; })} /></SetRow>
           <SetRow title="Refresh every (minutes)" help="1 to 5."><NumberInput label="Minutes" step="1" value={cfg.listMinutes} onChange={(v) => edit((c) => { c.listMinutes = v; })} /></SetRow>
