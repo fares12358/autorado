@@ -12,7 +12,7 @@ export function AppShell({ nav, email, badge, onLogout }) {
     <div className="min-h-screen md:grid md:grid-cols-[240px_1fr]">
       <aside className={`fixed inset-y-0 start-0 z-40 w-60 bg-side p-4 text-white transition-transform md:static md:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full'}`}>
         <div className="mb-6 flex items-center justify-between text-white">
-          <Logo className="h-8" />
+          <Logo className="h-8" tone="dark" />
           <button className="md:hidden cursor-pointer" onClick={() => setOpen(false)} aria-label="Close menu"><FiX /></button>
         </div>
         <nav className="grid gap-1">
