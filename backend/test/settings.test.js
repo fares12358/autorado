@@ -147,7 +147,8 @@ test('GET /api/me/games lists the games per area for this account', async () => 
   g = (await c.get('/api/me/games')).body;
   assert.ok(g.boost.length >= 6 && g.boost.some((x) => x.name === 'Valorant'));
   assert.ok(g.items.length > 100 && g.topups.length > 50);
-  assert.equal(g.importer.games.length, 8);
+  assert.equal(g.importer.games.length, g.items.length); // the importer works for every game that has items (limited by the admin's list)
+  assert.ok(g.importer.games.length > 100);
   assert.equal(g.importer.perDay, 40);
   assert.equal(g.all.boost, true);
 });
@@ -166,7 +167,7 @@ test('games can be set per area: each area has its own list, and an area without
   assert.deepEqual(g.boost.map((x) => x.id), ['32']);        // own list
   assert.deepEqual(g.items.map((x) => x.id).sort(), ['201', '70']);
   assert.equal(g.topups.length, 0);                            // empty own list = none
-  assert.deepEqual(g.importer.games.map((x) => x.id), []);     // importer has no own list: shared list has only 17, not an importer game
+  assert.deepEqual(g.importer.games.map((x) => x.id), ['17']); // importer has no own list: the shared list (17) is used
   const cat = (await c.get('/api/me/catalog')).body.games;
   assert.equal(cat.find((x) => x.id === '32').allowed, true);
   assert.equal(cat.find((x) => x.id === '17').allowed, false);  // boost list is ['32'] only

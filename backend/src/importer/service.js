@@ -8,6 +8,7 @@ import { bad, HttpError } from '../lib/http.js';
 import { accessState } from '../services/defaults.js';
 import { gameAllowed, sectionAllowed } from '../services/permissions.js';
 import { notifyText } from '../services/alerts.js';
+import { ALL_GAMES } from '../services/games.js';
 
 const require = createRequire(import.meta.url);
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
@@ -28,6 +29,10 @@ function loadCode() {
 export function createImporterService(ctx, { fetchImpl, fetchGiven = !!fetchImpl, now = () => Date.now(), sleep, gapMs, readGapMs } = {}) {
   const { store, ring, cfg } = ctx;
   const { I, B } = loadCode();
+  // The extension code only knew 8 games (I.GAMES, also used by I.gameAllowed). The list is an ordinary object, so every game of the
+  // service's own list (data/games.json, importer flag) is added to it here; the admin's per-account game list decides who may use which.
+  const CORE_GAMES = Object.keys(I.GAMES);
+  for (const g of ALL_GAMES) if (g.importer && !I.GAMES[g.id]) I.GAMES[g.id] = g.name;
   const doFetch = fetchImpl || ((...a) => fetch(...a));
   const runtimes = new Map();
 
@@ -119,12 +124,36 @@ export function createImporterService(ctx, { fetchImpl, fetchGiven = !!fetchImpl
       getSettings: async () => { const why = await lockReason(await user()); return why ? { lockedReason: why, lockedMessage: why } : {}; },
       permission: async () => {
         const u = await user();
-        return { enabled: !!u && sectionAllowed(u, 'importer'), perDay: Math.min(1000, Math.max(1, Number(u?.permissions?.importerPerDay) || 100)), games: (id) => !!u && gameAllowed(u, id, 'importer') };
+        return { enabled: !!u && sectionAllowed(u, 'importer'), perDay: Math.min(1000, Math.max(1, Number(u?.permissions?.importerPerDay) || 100)), games: (id) => !!u && gameAllowed(u, id, 'importer') && (!r.only || r.only.has(String(id))) };
       },
       notify: (title, text) => { notifyText(ctx, userId, `${title}: ${text}`).catch(() => {}); },
     });
     r.bot.loop().catch(() => {});
     return r.bot;
+  }
+
+  // The games a seller has items in (one pass over the shop without a game). If it cannot be read, only the 8 games the extension knew are tried.
+  async function sellerGames(userId, r, sp) {
+    const fallback = new Set(CORE_GAMES);
+    try {
+      const get = async (path) => {
+        const res = await doFetch(cfg.eldoradoBase + path, { method: 'GET', headers: { Accept: 'application/json', Authorization: `Bearer ${await token(userId, r)}` } });
+        if (res.status === 401) r.token = null;
+        return res.ok ? JSON.parse(await res.text()) : null;
+      };
+      const seller = await get('/api/users/' + encodeURIComponent(sp.username) + '/publicByUsername');
+      if (!seller || !seller.id) return fallback;
+      const found = new Set();
+      for (let page = 1; page <= 60; page++) {
+        const j = await get('/api/v1/item-management/offers?userId=' + encodeURIComponent(seller.id) + '&category=CustomItem&pageIndex=' + page + '&pageSize=50');
+        if (!j) return found.size ? found : fallback;
+        for (const x of j.results || []) { const g = (x.offer || x).gameId; if (g != null) found.add(String(g)); }
+        r.progress = { ...r.progress, text: `Finding the games of this seller (page ${page} of ${j.totalPages || 1})…` };
+        if (!j.totalPages || page >= j.totalPages) break;
+        await (sleep || ((ms) => new Promise((x) => setTimeout(x, ms))))(readGapMs ?? 300);
+      }
+      return found;
+    } catch { return fallback; }
   }
 
   const call = async (userId, type, extra = {}) => (await bot(userId)).handle({ type: `import:${type}`, ...extra });
@@ -140,9 +169,15 @@ export function createImporterService(ctx, { fetchImpl, fetchGiven = !!fetchImpl
     state: (u) => call(u, 'state'),
     read: async (u, url) => {
       const r = await rt(u), user = await store.findOne('users', { id: u }), sp = I.parseShopUrl(String(url || ''));
-      const games = sp && sp.gameId ? [String(sp.gameId)] : Object.keys(I.GAMES).filter((g) => user && gameAllowed(user, g, 'importer'));
-      r.progress = { pct: 0, text: 'Reading the seller shop…', games, at: now() };
-      try { const out = await call(u, 'read', { url: String(url || '') }); return out; } finally { r.progress = null; }
+      r.progress = { pct: 0, text: 'Reading the seller shop…', games: [], at: now() };
+      try {
+        // A link without a game: find out which games the seller has items in first, so only those are read (not all games).
+        r.only = null;
+        if (sp && !sp.gameId) r.only = await sellerGames(u, r, sp);
+        const games = sp && sp.gameId ? [String(sp.gameId)] : Object.keys(I.GAMES).filter((g) => user && gameAllowed(user, g, 'importer') && (!r.only || r.only.has(g)));
+        r.progress = { ...r.progress, games };
+        return await call(u, 'read', { url: String(url || '') });
+      } finally { r.progress = null; r.only = null; }
     },
     progress: async (u) => { const p = (await rt(u)).progress; return p ? { reading: true, pct: p.pct, text: p.text } : { reading: false }; },
     libraries: (u, gameIds) => call(u, 'libraries', { gameIds: Array.isArray(gameIds) ? gameIds.slice(0, 20) : [] }),

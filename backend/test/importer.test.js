@@ -148,3 +148,29 @@ test('read progress: real page numbers while reading, nothing after', async () =
   assert.match(seen[1].text, /page 1 of 2/);
   assert.equal((await app.ctx.importer.progress(user.id)).reading, false);
 });
+
+test('the importer works for any game the admin allows, not only the first 8', async () => {
+  const { c, w, user } = await setup('m-any@example.com');
+  const base = w.fetch; // the fake shop only knows game 319: show it to the importer as game 429 (a game outside the old list)
+  const asGame = (p) => p.replace('library/429/', 'library/319/').replace('gameId=429', 'gameId=319');
+  const rename = (t) => t.replaceAll('"319"', '"429"').replaceAll(':319,', ':429,');
+  w.fetch = async (url, init) => { const res = await base(asGame(String(url)), init); const t = rename(await res.text()); return { status: res.status, ok: res.ok, text: async () => t }; };
+  app.ctx.importer = createImporterService(app.ctx, { fetchImpl: w.fetch, sleep: async () => {}, gapMs: 0, readGapMs: 0 });
+  const url = 'https://www.eldorado.gg/users/SOMEONE/shop/CustomItem?gameId=429';
+  const r = (await c.post('/api/me/importer/read', { url })).body;
+  assert.equal(r.ok, true, r.message);
+  assert.equal(r.rows.length, 2);
+  assert.equal(String(r.rows[0].gameId ?? r.rows[0].item?.gameId), '429');
+  // the admin allows only other games for this account: refused
+  await app.store.update('users', { id: user.id }, { permissions: { ...user.permissions, importer: true, games: ['*'], gamesImporter: ['70'] } });
+  const no = (await c.post('/api/me/importer/read', { url })).body;
+  assert.equal(no.ok, false);
+});
+
+test('a shop link without a game reads only the games the seller really has items in', async () => {
+  const { c, w } = await setup('m-nogame@example.com');
+  const r = (await c.post('/api/me/importer/read', { url: 'https://www.eldorado.gg/users/SOMEONE/shop/CustomItem' })).body;
+  assert.equal(r.ok, true, r.message);
+  const perGame = w.calls.filter(([, p]) => /offers\?userId=.*&gameId=/.test(p)).map(([, p]) => /gameId=(\d+)/.exec(p)[1]);
+  assert.deepEqual([...new Set(perGame)], ['319']); // not 200+ games
+});
