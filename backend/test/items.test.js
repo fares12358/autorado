@@ -151,3 +151,15 @@ test('Cheapest pricing follows the lowest price; Recommended follows the first l
   assert.deepEqual(w.puts, [24.99]); // 25 (the cheapest) minus the step
   assert.ok(asked.every((u) => /offerSortingCriterion=Price&isAscending=true/.test(u)));
 });
+
+test('top-up pictures: the pack picture link is put where the page looks for the offer picture', async () => {
+  const { c, w } = await setup('it-topic@example.com');
+  const base = w.fetch;
+  const top = { id: 'tttttttt-0000-0000-0000-000000000001', gameId: 16, gameSeoAlias: 'fortnite-vbucks', category: 'TopUp', offerState: 'Active', quantity: 1, pricePerUnit: { amount: 10, currency: 'USD' }, pricePerUnitInUSD: { amount: 10 },
+    attributes: [{ id: 'fortnite-v-bucks', values: [{ id: '800vbucks', name: '800 V-Bucks', imageLocation: 'Fortnite-1K.png' }] }], tradeEnvironmentValues: [] };
+  w.fetch = async (url, init) => (init.method === 'GET' && url.includes('/predefined-offer-management/me/offers?') ? ok({ results: [top], totalPages: 1 }) : base(url, init));
+  app.ctx.items = createItemsService(app.ctx, { fetchImpl: w.fetch, now: () => w.clock, sleep: async (ms) => { w.clock += ms; } });
+  const r = await c.post('/api/me/pricing/topups/refresh');
+  assert.equal(r.status, 200);
+  assert.equal(r.body.items[0].image, 'https://assetsdelivery.eldorado.gg/v7/_assets_/attributes/v2/fortnite-v-bucks/Fortnite-1K.png?w=150&h=150');
+});

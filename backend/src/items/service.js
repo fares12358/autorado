@@ -26,15 +26,26 @@ export function createItemsService(ctx, { fetchImpl, fetchGiven = !!fetchImpl, n
   const answer = (status, text) => ({ status, ok: status >= 200 && status < 300, text: async () => text });
   // "Cheapest" pricing: the same other-sellers list, but sorted by price (the site's "Cheapest first"). Recommended is the site's default order.
   const OTHERS = /\/api\/v1\/item-management\/offers\/[^/?]+\/product\?|\/api\/v1\/predefined-offer-management\/offers\?.*category=TopUp/;
-  async function pagedFetch(url, opts, priceBy) {
+  // Top-up offers have no own picture: the site shows the pack's picture (the attribute value's imageLocation, or the offer's imageLocation).
+  // The extension code only reads mainOfferImage, so the full link is put there (same links as the site: assetsdelivery.eldorado.gg).
+  const ASSETS = 'https://assetsdelivery.eldorado.gg/v7/_assets_';
+  function topupPicture(x) {
+    const o = (x && x.offer) || x || {};
+    if (!o || o.mainOfferImage) return;
+    const attr = (o.attributes || []).find((a) => a && a.id && a.values && a.values[0] && a.values[0].imageLocation);
+    const link = attr ? `${ASSETS}/attributes/v2/${attr.id}/${attr.values[0].imageLocation}` : o.imageLocation && o.gameId != null ? `${ASSETS}/predefined-offers/v8/${o.gameId}/${o.imageLocation}` : '';
+    if (link) o.mainOfferImage = { smallImage: `${link}?w=150&h=150` };
+  }
+  const withPictures = (kind, j, key) => { if (kind === 'topups' && j) (Array.isArray(j) ? j : j[key] || []).forEach(topupPicture); return j; };
+  async function pagedFetch(url, opts, priceBy, kind) {
     if ((opts?.method || 'GET') === 'GET' && OTHERS.test(String(url)) && !/offerSortingCriterion=/.test(String(url)) && (await priceBy?.()) === 'cheapest') url = `${url}&offerSortingCriterion=Price&isAscending=true`;
     const first = await doFetch(url, opts);
     if ((opts?.method || 'GET') !== 'GET' || !MY_LIST.test(String(url)) || !/[?&]pageIndex=1(&|$)/.test(String(url)) || !first.ok) return first;
     const text = await first.text();
     let j; try { j = JSON.parse(text); } catch { return answer(first.status, text); }
     const total = Math.min(Number(j && j.totalPages) || 1, MAX_PAGES);
-    if (total <= 1 || Array.isArray(j)) return answer(first.status, text);
-    const key = ['results', 'items', 'data'].find((k) => Array.isArray(j[k])) || 'results';
+    const key = ['results', 'items', 'data'].find((k) => Array.isArray(j && j[k])) || 'results';
+    if (total <= 1 || Array.isArray(j)) return kind === 'topups' ? answer(first.status, JSON.stringify(withPictures(kind, j, key))) : answer(first.status, text);
     const all = [...(j[key] || [])];
     for (let page = 2; page <= total; page++) {
       await sleep(PAGE_GAP_MS);
@@ -43,7 +54,7 @@ export function createItemsService(ctx, { fetchImpl, fetchGiven = !!fetchImpl, n
       let pj; try { pj = JSON.parse(await res.text()); } catch { break; }
       all.push(...(Array.isArray(pj) ? pj : pj[key] || []));
     }
-    return answer(200, JSON.stringify({ ...j, [key]: all, totalPages: 1 }));
+    return answer(200, JSON.stringify(withPictures(kind, { ...j, [key]: all, totalPages: 1 }, key)));
   }
   const runtimes = new Map(); // userId -> { data, shared, bots, saving }
 
@@ -97,7 +108,7 @@ export function createItemsService(ctx, { fetchImpl, fetchGiven = !!fetchImpl, n
       set: async (obj) => { for (const [key, v] of Object.entries(obj)) r.data[key] = clone(v); await persist(userId, r); },
     };
     r.bots[kind] = B.make({
-      kind, storage, shared: r.shared, fetch: (u, o) => pagedFetch(u, o, async () => (await rt(userId)).data[KEY[kind]('itemPriceBy')]), now, sleep,
+      kind, storage, shared: r.shared, fetch: (u, o) => pagedFetch(u, o, async () => (await rt(userId)).data[KEY[kind]('itemPriceBy')], kind), now, sleep,
       getSettings: async () => { const why = await lockReason(userId, kind); return why ? { lockedReason: why, lockedMessage: why } : {}; },
       allowed: async (type) => { const u = await store.findOne('users', { id: userId }); return !!u && (type === 'items' || type === 'topups') && sectionAllowed(u, type); },
       gameAllowed: async () => { const u = await store.findOne('users', { id: userId }); return (id) => !!u && gameAllowed(u, id, kind); },
