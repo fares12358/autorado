@@ -108,6 +108,7 @@ export function createImporterService(ctx, { fetchImpl, fetchGiven = !!fetchImpl
           return { status: res.status, text: await res.text().catch(() => '') };
         } catch (e) { return { status: 0, text: '', error: String(e?.message || e) }; }
       }
+      if (r.job && r.job.status === 'running' && r.job.cancel) return { status: 0, text: '', error: 'Cancelled' }; // a cancelled read makes no more calls
       const method = String(m.method || 'GET').toUpperCase(), path = String(m.path || '');
       if (m.type !== 'itemsFetch' || !['GET', 'POST'].includes(method) || !ALLOWED.test(path) || path.includes('..')) return { status: 0, text: '', error: 'This call is not allowed.' };
       try {
@@ -156,6 +157,13 @@ export function createImporterService(ctx, { fetchImpl, fetchGiven = !!fetchImpl
     } catch { return fallback; }
   }
 
+  // One line in the importer's Logs tab (the same list the publishing code writes to), newest first, last 200.
+  async function addLog(userId, kind, msg) {
+    const r = await rt(userId);
+    r.data.importLog = [{ ts: now(), kind, msg: String(msg).slice(0, 300) }, ...(r.data.importLog || [])].slice(0, 200);
+    await persist(userId, r);
+  }
+
   const call = async (userId, type, extra = {}) => (await bot(userId)).handle({ type: `import:${type}`, ...extra });
   async function wakeAll() { // the scheduler: continue queues that rested (the extension used an alarm every minute)
     for (const row of await store.find('importData', {}, { limit: 100000 })) {
@@ -187,15 +195,22 @@ export function createImporterService(ctx, { fetchImpl, fetchGiven = !!fetchImpl
       const job = { status: 'running', url: String(url || ''), at: now() };
       r.job = job;
       r.progress = { pct: 0, text: 'Reading the seller shop…', games: [], at: now() };
+      await addLog(u, 'read', `Read started: ${job.url.slice(0, 120)}`);
       (async () => {
         try {
           const out = await api.read(u, url, { keepProgress: true });
-          if (!out || out.ok === false) { r.job = { ...job, status: 'error', message: (out && out.message) || 'It did not work.' }; return; }
+          if (job.cancel) { r.job = { ...job, status: 'cancelled' }; await addLog(u, 'cancel', 'Read cancelled by you. Nothing was added.'); return; }
+          if (!out || out.ok === false) { r.job = { ...job, status: 'error', message: (out && out.message) || 'It did not work.' }; await addLog(u, 'error', `Read failed: ${(out && out.message) || 'It did not work.'}`); return; }
           r.progress = { ...r.progress, pct: 97, text: 'Checking the items against your store…' };
           const prep = await api.prepare(u, { rows: out.rows, checkStore: true });
-          if (!prep || prep.ok === false) { r.job = { ...job, status: 'error', message: (prep && prep.message) || 'It did not work.' }; return; }
+          if (job.cancel) { r.job = { ...job, status: 'cancelled' }; await addLog(u, 'cancel', 'Read cancelled by you. Nothing was added.'); return; }
+          if (!prep || prep.ok === false) { r.job = { ...job, status: 'error', message: (prep && prep.message) || 'It did not work.' }; await addLog(u, 'error', `Read failed: ${(prep && prep.message) || 'It did not work.'}`); return; }
           r.job = { ...job, status: 'done', at: now(), result: { ok: true, seller: out.seller, games: out.games, note: out.note, ...prep } };
-        } catch (e) { r.job = { ...job, status: 'error', message: e?.message || 'It did not work.', code: e?.code }; }
+          await addLog(u, 'read', `Read finished: ${prep.rows.length} items from ${out.seller?.name || 'the shop'}.`);
+        } catch (e) {
+          r.job = job.cancel ? { ...job, status: 'cancelled' } : { ...job, status: 'error', message: e?.message || 'It did not work.', code: e?.code };
+          await addLog(u, job.cancel ? 'cancel' : 'error', job.cancel ? 'Read cancelled by you. Nothing was added.' : `Read failed: ${e?.message || 'It did not work.'}`).catch(() => {});
+        }
         finally { r.progress = null; r.only = null; }
       })();
       return { ok: true, started: true };
@@ -204,16 +219,35 @@ export function createImporterService(ctx, { fetchImpl, fetchGiven = !!fetchImpl
     progress: async (u) => {
       const r = await rt(u), p = r.progress;
       if (r.job && r.job.status === 'done') return { reading: false, done: true, url: r.job.url };
+      if (r.job && r.job.status === 'cancelled') return { reading: false, cancelled: true, url: r.job.url };
       if (r.job && r.job.status === 'error') return { reading: false, error: r.job.message, code: r.job.code, url: r.job.url };
       return p ? { reading: true, pct: p.pct, text: p.text, url: r.job?.url } : { reading: false };
     },
     readResult: async (u) => { const r = await rt(u); return r.job && r.job.status === 'done' ? r.job.result : { ok: false, message: 'No finished read is waiting.' }; },
+    // Stop a read that is running. Nothing was added to the review list yet, so nothing is kept from it.
+    cancelRead: async (u) => {
+      const r = await rt(u);
+      if (!r.job || r.job.status !== 'running') return { ok: true, idle: true };
+      r.job.cancel = true; r.progress = { ...(r.progress || { pct: 0, games: [], at: now() }), text: 'Cancelling…' };
+      return { ok: true };
+    },
     clearRead: async (u) => { const r = await rt(u); if (r.job && r.job.status !== 'running') r.job = null; return { ok: true }; },
     libraries: (u, gameIds) => call(u, 'libraries', { gameIds: Array.isArray(gameIds) ? gameIds.slice(0, 20) : [] }),
     own: (u) => call(u, 'own'),
     image: (u, file) => call(u, 'image', { dataUrl: String(file?.dataUrl || ''), name: file?.name, mime: file?.mime }),
     publish: (u, rows, confirmedFirst) => call(u, 'publish', { rows: Array.isArray(rows) ? rows.slice(0, 3000) : [], confirmedFirst: !!confirmedFirst }),
-    control: (u, action, id) => call(u, 'control', { action, id }),
+    // 'cancel' = stop publishing now: items already sent stay as they are, the ones still waiting are taken out of the queue.
+    control: async (u, action, id) => {
+      if (action !== 'cancel') return call(u, 'control', { action, id });
+      await call(u, 'control', { action: 'stop' });
+      const r = await rt(u), q = r.data.importQueue;
+      if (!q) return { ok: true, count: 0 };
+      const keep = (q.rows || []).filter((x) => x.status !== 'queued'), count = (q.rows || []).length - keep.length;
+      r.data.importQueue = { ...q, rows: keep, paused: false, stopped: '' };
+      await persist(u, r);
+      await addLog(u, 'cancel', `Publishing cancelled by you. ${count} waiting item${count === 1 ? '' : 's'} removed; items already sent stay.`);
+      return { ok: true, count };
+    },
     // Check the rows the page holds (after the user edited them): bulk edits, errors, warnings and duplicates, all with the extension's own functions.
     async prepare(u, input) {
       const rows = (Array.isArray(input.rows) ? input.rows : []).slice(0, 3000), e = input.edit || {};
@@ -231,7 +265,7 @@ export function createImporterService(ctx, { fetchImpl, fetchGiven = !!fetchImpl
       return { ok: true, rows, dups, ownCount, index: input.checkStore !== false ? index : undefined, forms: lib.forms };
     },
     queue: async (u) => (await rt(u)).data.importQueue || { rows: [] },
-    log: async (u) => ((await rt(u)).data.importLog || []).slice(0, 100),
+    log: async (u) => ((await rt(u)).data.importLog || []).slice(0, 200),
   };
   return api;
 }

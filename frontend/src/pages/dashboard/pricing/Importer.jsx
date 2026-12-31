@@ -14,17 +14,25 @@ import { idbDel, idbGet, idbSet } from '../../../lib/idb.js';
 const URL_ = '/api/me/importer';
 const money = (n) => (n == null ? '–' : `$${Number(n).toFixed(2)}`);
 const STATUS = { queued: ['Waiting', undefined], sending: ['Sending', 'warn'], done: ['Published', 'ok'], failed: ['Failed', 'err'], unsure: ['Check on Eldorado', 'warn'] };
+// What a row needs: Fix = a problem that blocks it, Same = already in my store or repeated in the list, Check = something not set, Ready = can be published.
+const rowStatus = (r) => (r.blocked ? 'fix' : r.dup ? 'same' : r.warns && r.warns.length ? 'check' : 'ready');
+const LOGKIND = { read: 'Read', cancel: 'Cancelled', error: 'Error', stop: 'Stopped', start: 'Started', done: 'Published', end: 'Finished', fail: 'Failed', cap: 'Daily limit', rest: 'Resting', image: 'Picture' };
 const MODES = [['pct', 'Change by %'], ['add', 'Add $'], ['mul', 'Multiply'], ['set', 'Set to $']];
 
 // Publishing progress from the queue itself: finished items out of all items, one every 20 seconds.
-function PublishBar({ queue, sum }) {
+function PublishBar({ queue, sum, onCancel }) {
   const total = queue.rows.length, fin = (sum.done || 0) + (sum.failed || 0) + (sum.unsure || 0), act = (sum.queued || 0) + (sum.sending || 0) > 0;
   const pct = total ? (fin / total) * 100 : 0;
   let label, tone = 'acc';
   if (queue.paused) { label = `Stopped. ${fin} of ${total} done.${queue.stopped ? ` ${queue.stopped}` : ''}`; tone = 'warn'; }
   else if (act) label = `Publishing item ${Math.min(total, fin + 1)} of ${total}. One every 20 seconds.`;
   else { label = `Finished: ${sum.done || 0} published${sum.failed ? `, ${sum.failed} failed` : ''}${sum.unsure ? `, ${sum.unsure} to check on Eldorado` : ''}.`; tone = sum.failed || sum.unsure ? 'warn' : 'ok'; }
-  return <ProgressBar pct={pct} label={label} tone={tone} pulse={act && !queue.paused} />;
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <div className="min-w-60 flex-1"><ProgressBar pct={pct} label={label} tone={tone} pulse={act && !queue.paused} /></div>
+      {(act || queue.paused) && (sum.queued || 0) > 0 && <Button variant="danger" size="sm" onClick={onCancel}>Cancel import</Button>}
+    </div>
+  );
 }
 
 export default function Importer() {
@@ -47,6 +55,7 @@ export default function Importer() {
   const [open, setOpen] = useState(new Set());
   const [rev, setRev] = useState(0);        // goes up when the server rewrites rows (bulk edit), so open edit boxes show the new values
   const [askDelete, setAskDelete] = useState(null);
+  const [f, setF] = useState({ q: '', status: 'all', game: 'all' });   // filters of the review list (the list itself is not changed)
   const rowsRef = useRef([]);
   const idx = useRef(null);                  // the index of my own store from the last read, so one edit does not read the store again
   const timer = useRef(null);
@@ -88,7 +97,8 @@ export default function Importer() {
             if (r.data.ok) { showList(r.data); setNote(`${r.data.rows.length} items read. They are kept in this browser until you publish them.`); } else setErr(r.data.message || 'It did not work.');
             await api.delete(`${URL_}/read`).catch(() => {});
             return;
-          } else if (data.error) { setErr(data.code ? messageFor(data.code) : data.error); await api.delete(`${URL_}/read`).catch(() => {}); return; }
+          } else if (data.cancelled) { setNote('Reading cancelled. Nothing was added to the list.'); await api.delete(`${URL_}/read`).catch(() => {}); return; }
+          else if (data.error) { setErr(data.code ? messageFor(data.code) : data.error); await api.delete(`${URL_}/read`).catch(() => {}); return; }
           else { setErr('The read was interrupted. Press "Read items" again.'); return; }
         } catch (e) { if (++fails >= 8) { setErr(messageFor(errorCode(e))); return; } }
         await new Promise((ok) => setTimeout(ok, 800));
@@ -175,10 +185,19 @@ export default function Importer() {
       setNote(`Publishing ${d.count} item(s), one every 20 seconds.`); poll(); setTab('published');
     }
   };
+  const cancelPublish = async () => {
+    const d = await run('control', () => api.post(`${URL_}/control`, { action: 'cancel' }));
+    if (d) setNote(`Publishing cancelled. ${d.count} waiting item${d.count === 1 ? '' : 's'} removed from the queue; items already sent stay on Eldorado.`);
+    poll();
+  };
+  const cancelRead = async () => { await run('cancelRead', () => api.post(`${URL_}/read/cancel`)); };
   const control = async (action, id) => { await run('control', () => api.post(`${URL_}/control`, { action, id })); poll(); };
 
   const toggle = (id) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const page = rows.slice((pg.page - 1) * pg.size, pg.page * pg.size);
+  const view = rows.filter((r) => (!f.q.trim() || `${r.title} ${r.game}`.toLowerCase().includes(f.q.trim().toLowerCase())) && (f.game === 'all' || r.game === f.game) && (f.status === 'all' || rowStatus(r) === f.status));
+  const gamesIn = [...new Set(rows.map((r) => r.game).filter(Boolean))].sort();
+  const setFilter = (patch) => { setF((x) => ({ ...x, ...patch })); setPg((p) => ({ ...p, page: 1 })); };
+  const page = view.slice((pg.page - 1) * pg.size, pg.page * pg.size);
   const allOn = page.length > 0 && page.every((r) => sel.has(r.id));
   const sum = (state && state.summary) || {};
   const active = (sum.queued || 0) + (sum.sending || 0) > 0;
@@ -195,15 +214,20 @@ export default function Importer() {
           <div className="min-w-72 flex-[3_1_50%]"><Input className="w-full" placeholder="https://www.eldorado.gg/users/NAME/shop/CustomItem or just the name" value={url} onChange={(e) => setUrl(e.target.value)} aria-label="Seller shop link" /></div>
           <Button variant="primary" onClick={read} disabled={!url.trim() || busy === 'read'}>{busy === 'read' ? 'Reading…' : 'Read items'}</Button>
         </div>
-        {busy === 'read' && <ProgressBar pct={prog.pct} label={prog.text} />}
+        {busy === 'read' && (
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="min-w-60 flex-1"><ProgressBar pct={prog.pct} label={prog.text} /></div>
+            <Button variant="danger" size="sm" onClick={cancelRead} disabled={/Cancelling/.test(prog.text)}>Cancel reading</Button>
+          </div>
+        )}
         {busy === 'prepare' && !rows.length && <ProgressBar pct={100} pulse label="Checking the items against your store…" />}
         {info?.seller && <p className="text-sm text-mut">{info.seller.name}: {rows.length} items ({(info.games || []).map((g) => `${g.name} ${g.count}`).join(', ')}). {info.note}</p>}
       </section>
 
-      {(active || queue.paused) && queue.rows.length > 0 && <PublishBar queue={queue} sum={sum} />}
+      {(active || queue.paused) && queue.rows.length > 0 && <PublishBar queue={queue} sum={sum} onCancel={cancelPublish} />}
 
       <div role="tablist" aria-label="Importer sections" className="flex flex-wrap gap-1 border-b border-line">
-        {[['review', 'Review', rows.length], ['published', 'Published', (sum.done || 0) + (sum.queued || 0) + (sum.sending || 0) + (sum.failed || 0) + (sum.unsure || 0)]].map(([k, t, n]) => (
+        {[['review', 'Review', rows.length], ['published', 'Published', (sum.done || 0) + (sum.queued || 0) + (sum.sending || 0) + (sum.failed || 0) + (sum.unsure || 0)], ['logs', 'Logs', 0]].map(([k, t, n]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`cursor-pointer border-b-2 px-4 py-2 text-sm ${tab === k ? 'border-acc font-semibold' : 'border-transparent text-mut'}`}>{t}{n ? <span className="ms-2 rounded-full bg-card2 px-2 text-xs">{n}</span> : null}</button>
         ))}
       </div>
@@ -225,9 +249,19 @@ export default function Importer() {
             </div>
           </div>
 
+          <div className="flex flex-wrap items-center gap-2">
+            <input aria-label="Search items" type="search" placeholder="Search by title or game" className="min-h-9 min-w-48 flex-1 rounded-lg border border-line bg-surface px-3" value={f.q} onChange={(e) => setFilter({ q: e.target.value })} />
+            <Select aria-label="Status" value={f.status} onChange={(e) => setFilter({ status: e.target.value })}>
+              <option value="all">All statuses</option><option value="ready">Ready</option><option value="check">Check (something not set)</option><option value="fix">Fix (a problem)</option><option value="same">Already in my store / repeated</option>
+            </Select>
+            <Select aria-label="Game" value={f.game} onChange={(e) => setFilter({ game: e.target.value })}>
+              <option value="all">All games</option>{gamesIn.map((g) => <option key={g} value={g}>{g}</option>)}
+            </Select>
+            <span className="text-sm text-mut">{view.length === rows.length ? `${rows.length} items` : `${view.length} of ${rows.length} items`}</span>
+          </div>
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 text-sm"><Checkbox label="Select this page" checked={allOn} onChange={() => setSel((s) => { const n = new Set(s); page.forEach((r) => (allOn ? n.delete(r.id) : n.add(r.id))); return n; })} /> Select this page</label>
-            <Button onClick={() => setSel(new Set(rows.filter((r) => !r.blocked && !r.dup).map((r) => r.id)))}>Select all that are ready</Button>
+            <Button onClick={() => setSel(new Set(view.filter((r) => !r.blocked && !r.dup).map((r) => r.id)))}>Select all that are ready</Button>
             <Button onClick={() => setSel(new Set())}>Clear</Button>
             {chosen.length > 0 && <Button variant="danger" onClick={() => setAskDelete(chosen.map((r) => r.id))}>Remove {chosen.length} selected</Button>}
             <Button onClick={() => setAskDelete(rows.map((r) => r.id))}>Clear the whole list</Button>
@@ -240,15 +274,16 @@ export default function Importer() {
               onSelect={() => toggle(r.id)} onToggle={() => toggleOpen(r.id)} onChange={(patch) => editRow(r.id, patch)}
               onDelete={() => removeRows([r.id])} onPicture={(f) => usePicture(f, [r.id])} />
           ))}
-          <Pager total={rows.length} {...pg} onChange={setPg} />
+          {!view.length && <p className="rounded-xl border border-dashed border-line p-6 text-center text-mut">No item matches the filters.</p>}
+          <Pager total={view.length} {...pg} onChange={setPg} />
         </section>
       )}
 
-      {tab === 'published' && !(queue.rows.length > 0 || log.length > 0) && <p className="rounded-xl border border-dashed border-line p-8 text-center text-mut">Nothing published yet. Items you publish from Review show here with their result.</p>}
-      {tab === 'published' && (queue.rows.length > 0 || log.length > 0) && (
+      {tab === 'published' && !queue.rows.length && <p className="rounded-xl border border-dashed border-line p-8 text-center text-mut">Nothing published yet. Items you publish from Review show here with their result.</p>}
+      {tab === 'published' && queue.rows.length > 0 && (
         <section className="grid gap-3 rounded-xl border border-line bg-card p-4">
           <b>Published items</b>
-          {queue.rows.length > 0 && <PublishBar queue={queue} sum={sum} />}
+          {queue.rows.length > 0 && <PublishBar queue={queue} sum={sum} onCancel={cancelPublish} />}
           <p className="text-sm text-mut">{['queued', 'sending', 'done', 'failed', 'unsure'].map((k) => `${STATUS[k][0]} ${sum[k] || 0}`).join(' · ')}</p>
           {queue.stopped && <Alert tone="info">{queue.stopped}</Alert>}
           <div className="flex flex-wrap gap-2">
@@ -260,7 +295,20 @@ export default function Importer() {
           {queue.rows.filter((r) => r.status !== 'queued').slice(-30).map((r) => (
             <div key={r.id} className="flex flex-wrap items-center gap-2 text-sm"><Badge tone={STATUS[r.status]?.[1]}>{STATUS[r.status]?.[0] || r.status}</Badge><span className="min-w-0 flex-1 truncate">{r.item.title}</span>{r.error && <small className="text-err">{r.error}</small>}</div>
           ))}
-          {log.length > 0 && <details className="text-sm"><summary className="cursor-pointer">Log</summary>{log.slice(0, 30).map((x, i) => <div key={i} className="text-mut">{new Date(x.ts).toLocaleTimeString()} {x.msg}</div>)}</details>}
+        </section>
+      )}
+
+      {tab === 'logs' && (
+        <section className="grid gap-2 rounded-xl border border-line bg-card p-4">
+          <b>Logs</b>
+          {!log.length && <p className="text-sm text-mut">Nothing yet. Reads, publishing, errors and cancels are written here.</p>}
+          {log.map((x, i) => (
+            <div key={i} className="flex flex-wrap items-baseline gap-2 text-sm">
+              <time className="text-mut">{new Date(x.ts).toLocaleString()}</time>
+              <Badge tone={x.kind === 'error' || x.kind === 'stop' ? 'err' : x.kind === 'cancel' ? 'warn' : undefined}>{LOGKIND[x.kind] || x.kind || 'info'}</Badge>
+              <span className="min-w-0 flex-1">{x.msg}</span>
+            </div>
+          ))}
         </section>
       )}
 
