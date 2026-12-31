@@ -8,6 +8,8 @@ import { Alert, Badge, Button, Checkbox, Input, Modal, ProgressBar, Seg, SetRow 
 import { PageTitle } from '../../../components/layout/PageTitle.jsx';
 import { Pager } from '../../../components/Pager.jsx';
 import { ImporterRow } from './ImporterRow.jsx';
+import { userAuth } from '../../../auth/makeAuth.jsx';
+import { idbDel, idbGet, idbSet } from '../../../lib/idb.js';
 
 const URL_ = '/api/me/importer';
 const money = (n) => (n == null ? '–' : `$${Number(n).toFixed(2)}`);
@@ -48,20 +50,17 @@ export default function Importer() {
   const rowsRef = useRef([]);
   const idx = useRef(null);                  // the index of my own store from the last read, so one edit does not read the store again
   const timer = useRef(null);
+  const { account } = userAuth.useAuth();
+  const KEY = `importer-review:${account.email}`;   // the list being reviewed is kept in this browser (IndexedDB) until it is published
+  const loaded = useRef(false);
+  const watching = useRef(false);
 
   const poll = useCallback(async () => { try { const { data } = await api.get(`${URL_}/queue`); setQueue(data.queue); setLog(data.log); setState(data.state); } catch (e) { setErr(messageFor(errorCode(e))); } }, []);
   const sumNow = (state && state.summary) || {};
   const live = (sumNow.queued || 0) + (sumNow.sending || 0) > 0;
   useEffect(() => { poll(); const t = setInterval(poll, live ? 1500 : 4000); return () => clearInterval(t); }, [poll, live]);
-  // While a shop is being read the server tells how far it is (real page numbers), so the bar is not a guess.
+  // Reading a shop runs on the server by itself. The page only asks how far it is, so a refresh or a closed tab does not stop or restart it.
   const [prog, setProg] = useState({ pct: 0, text: '' });
-  useEffect(() => {
-    if (busy !== 'read') return undefined;
-    setProg({ pct: 0, text: 'Reading the seller shop…' });
-    const t = setInterval(async () => { try { const { data } = await api.get(`${URL_}/progress`); if (data.reading) setProg({ pct: data.pct, text: data.text }); } catch { /* the next tick tries again */ } }, 500);
-    return () => clearInterval(t);
-  }, [busy]);
-
   const run = async (name, fn) => {
     setBusy(name); setErr(''); setNote('');
     try { const { data } = await fn(); if (data && data.ok === false) { setErr(data.message || 'It did not work.'); return null; } return data; } catch (e) { setErr(messageFor(errorCode(e))); return null; } finally { setBusy(''); }
@@ -71,12 +70,58 @@ export default function Importer() {
     if (d) { if (d.index) idx.current = d.index; rowsRef.current = d.rows; setRows(d.rows); setForms(d.forms || {}); setRev((n) => n + 1); setInfo((x) => ({ ...x, dups: d.dups })); }
     return d;
   };
-  const read = async () => {
-    const d = await run('read', () => api.post(`${URL_}/read`, { url }));
-    if (!d) return;
-    setInfo({ seller: d.seller, games: d.games, note: d.note }); setSel(new Set()); setOpen(new Set()); idx.current = null;
-    await prepare(d.rows);
+  const showList = (d) => {
+    setInfo({ seller: d.seller, games: d.games, note: d.note, dups: d.dups }); setSel(new Set()); setOpen(new Set()); setPg((p) => ({ ...p, page: 1 }));
+    idx.current = d.index || null; rowsRef.current = d.rows; setRows(d.rows); setForms(d.forms || {}); setRev((n) => n + 1);
   };
+  const watchRead = useCallback(async () => {
+    if (watching.current) return;
+    watching.current = true; setBusy('read'); setProg({ pct: 0, text: 'Reading the seller shop…' });
+    let fails = 0;
+    try {
+      for (;;) {
+        try {
+          const { data } = await api.get(`${URL_}/progress`); fails = 0;
+          if (data.reading) setProg({ pct: data.pct, text: data.text });
+          else if (data.done) {
+            const r = await api.get(`${URL_}/read/result`);
+            if (r.data.ok) { showList(r.data); setNote(`${r.data.rows.length} items read. They are kept in this browser until you publish them.`); } else setErr(r.data.message || 'It did not work.');
+            await api.delete(`${URL_}/read`).catch(() => {});
+            return;
+          } else if (data.error) { setErr(data.code ? messageFor(data.code) : data.error); await api.delete(`${URL_}/read`).catch(() => {}); return; }
+          else { setErr('The read was interrupted. Press "Read items" again.'); return; }
+        } catch (e) { if (++fails >= 8) { setErr(messageFor(errorCode(e))); return; } }
+        await new Promise((ok) => setTimeout(ok, 800));
+      }
+    } finally { watching.current = false; setBusy(''); }
+  }, []);
+  const read = async () => {
+    const d = await run('start', () => api.post(`${URL_}/read/start`, { url }));
+    if (d) watchRead();
+  };
+  // When the page opens: bring back the list kept in this browser, and carry on with a read that is still running (or finished) on the server.
+  useEffect(() => {
+    let dead = false;
+    (async () => {
+      const saved = await idbGet(KEY);
+      if (dead) return;
+      if (saved && Array.isArray(saved.rows) && saved.rows.length) {
+        idx.current = saved.index || null; rowsRef.current = saved.rows; setRows(saved.rows); setForms(saved.forms || {}); setInfo(saved.info || null); if (saved.url) setUrl(saved.url);
+      }
+      loaded.current = true;
+      try {
+        const { data } = await api.get(`${URL_}/progress`);
+        if (data.reading || ((data.done || data.error) && !(saved && saved.rows && saved.rows.length))) { if (data.url) setUrl(data.url); watchRead(); }
+        else if (data.done || data.error) await api.delete(`${URL_}/read`).catch(() => {});
+      } catch { /* the page still works; the status is asked again on the next read */ }
+    })();
+    return () => { dead = true; };
+  }, [KEY, watchRead]);
+  useEffect(() => {
+    if (!loaded.current) return undefined;
+    const t = setTimeout(() => { if (!rows.length) idbDel(KEY); else idbSet(KEY, { rows, forms, info, url, index: idx.current, at: Date.now() }); }, 600);
+    return () => clearTimeout(t);
+  }, [rows, forms, info, url, KEY]);
   const chosen = rows.filter((r) => sel.has(r.id));
   const apply = async (edit, what) => {
     if (!chosen.length) return setErr('Select some items first.');
@@ -124,7 +169,11 @@ export default function Importer() {
     const send = chosen.filter((r) => !r.blocked && !r.dup);
     if (!send.length) return setErr('Nothing to publish: the selected items have problems or are already in your store.');
     const d = await run('publish', () => api.post(`${URL_}/publish`, { rows: send.map((r) => ({ id: r.id, item: r })), confirmedFirst: confirmed }));
-    if (d) { setNote(`Publishing ${d.count} item(s), one every 20 seconds.`); poll(); setTab('published'); }
+    if (d) {
+      // the published items leave the review list (the queue on the server holds them now); the rest stay, also after a refresh
+      const gone = new Set(send.map((r) => r.id)); const next = rowsRef.current.filter((r) => !gone.has(r.id)); rowsRef.current = next; setRows(next); setSel(new Set());
+      setNote(`Publishing ${d.count} item(s), one every 20 seconds.`); poll(); setTab('published');
+    }
   };
   const control = async (action, id) => { await run('control', () => api.post(`${URL_}/control`, { action, id })); poll(); };
 
@@ -181,6 +230,7 @@ export default function Importer() {
             <Button onClick={() => setSel(new Set(rows.filter((r) => !r.blocked && !r.dup).map((r) => r.id)))}>Select all that are ready</Button>
             <Button onClick={() => setSel(new Set())}>Clear</Button>
             {chosen.length > 0 && <Button variant="danger" onClick={() => setAskDelete(chosen.map((r) => r.id))}>Remove {chosen.length} selected</Button>}
+            <Button onClick={() => setAskDelete(rows.map((r) => r.id))}>Clear the whole list</Button>
             <span className="ms-auto" />
             <Button variant="primary" disabled={!chosen.length || active || busy === 'publish'} onClick={() => (state && state.first ? publish(false) : setAskFirst(true))}>Publish {chosen.length} selected</Button>
           </div>

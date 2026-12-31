@@ -161,5 +161,5 @@ Yes for about 20 stores. The work is mostly waiting for Eldorado answers, not he
 ## Chat pictures (uploads)
 
 Chat pictures are files in the Docker volume `uploads` (mounted at `/app/uploads`); MongoDB keeps only the reference. The volume survives `docker compose up -d --build`. Do not run `docker compose down -v` (it deletes volumes).
-Host Nginx: the API server block must have `client_max_body_size 8m;` (Nginx's default of 1 MB refuses bigger pictures). After editing: `sudo nginx -t && sudo systemctl reload nginx`.
+Host Nginx: the API server block must have `client_max_body_size 25m;` (Nginx's default of 1 MB refuses bigger pictures). After editing: `sudo nginx -t && sudo systemctl reload nginx`.
 Pictures that were saved in the database before are moved to files automatically at the first start.
