@@ -116,6 +116,7 @@ export function meRouter(ctx) {
   };
   r.get('/pricing/:kind', async (req, res) => res.json(await items.view(req.user.id, kindOf(req))));
   r.put('/pricing/:kind/config', async (req, res) => { const k = kindOf(req); await items.saveConfig(req.user.id, k, req.body.config); res.json(await items.view(req.user.id, k)); });
+  r.put('/pricing/:kind/price-by', async (req, res) => { const k = kindOf(req); await items.setPriceBy(req.user.id, k, req.body.by); res.json(await items.view(req.user.id, k)); });
   r.put('/pricing/:kind/mode', async (req, res) => { const k = kindOf(req); await items.setMode(req.user.id, k, req.body.mode); res.json(await items.view(req.user.id, k)); });
   r.post('/pricing/:kind/refresh', async (req, res) => { const k = kindOf(req); const out = await items.refresh(req.user.id, k); res.json({ result: out, ...(await items.view(req.user.id, k)) }); });
   r.post('/pricing/:kind/op', async (req, res) => { const k = kindOf(req); const out = await items.op(req.user.id, k, req.body.action, req.body.ids); res.json({ result: out, ...(await items.view(req.user.id, k)) }); });

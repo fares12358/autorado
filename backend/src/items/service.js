@@ -24,7 +24,10 @@ export function createItemsService(ctx, { fetchImpl, fetchGiven = !!fetchImpl, n
   // is answered with ALL pages joined into one (totalPages 1), so any number of items is read. The code itself stays unchanged.
   const MY_LIST = /\/api\/v1\/(item-management|predefined-offer-management)\/me\/offers\?/, MAX_PAGES = 400, PAGE_GAP_MS = 250;
   const answer = (status, text) => ({ status, ok: status >= 200 && status < 300, text: async () => text });
-  async function pagedFetch(url, opts) {
+  // "Cheapest" pricing: the same other-sellers list, but sorted by price (the site's "Cheapest first"). Recommended is the site's default order.
+  const OTHERS = /\/api\/v1\/item-management\/offers\/[^/?]+\/product\?|\/api\/v1\/predefined-offer-management\/offers\?.*category=TopUp/;
+  async function pagedFetch(url, opts, priceBy) {
+    if ((opts?.method || 'GET') === 'GET' && OTHERS.test(String(url)) && !/offerSortingCriterion=/.test(String(url)) && (await priceBy?.()) === 'cheapest') url = `${url}&offerSortingCriterion=Price&isAscending=true`;
     const first = await doFetch(url, opts);
     if ((opts?.method || 'GET') !== 'GET' || !MY_LIST.test(String(url)) || !/[?&]pageIndex=1(&|$)/.test(String(url)) || !first.ok) return first;
     const text = await first.text();
@@ -94,7 +97,7 @@ export function createItemsService(ctx, { fetchImpl, fetchGiven = !!fetchImpl, n
       set: async (obj) => { for (const [key, v] of Object.entries(obj)) r.data[key] = clone(v); await persist(userId, r); },
     };
     r.bots[kind] = B.make({
-      kind, storage, shared: r.shared, fetch: pagedFetch, now, sleep,
+      kind, storage, shared: r.shared, fetch: (u, o) => pagedFetch(u, o, async () => (await rt(userId)).data[KEY[kind]('itemPriceBy')]), now, sleep,
       getSettings: async () => { const why = await lockReason(userId, kind); return why ? { lockedReason: why, lockedMessage: why } : {}; },
       allowed: async (type) => { const u = await store.findOne('users', { id: userId }); return !!u && (type === 'items' || type === 'topups') && sectionAllowed(u, type); },
       gameAllowed: async () => { const u = await store.findOne('users', { id: userId }); return (id) => !!u && gameAllowed(u, id, kind); },
@@ -120,6 +123,7 @@ export function createItemsService(ctx, { fetchImpl, fetchGiven = !!fetchImpl, n
     const priceNext = {};
     for (const [iid, it] of Object.entries(cfg.items || {})) if (it && it.auto) priceNext[iid] = E.nextPriceAt((plog.calls || {})[iid] || [], (plog.rest || {})[iid], (rtm[iid] || {}).lastChangeAt, cfg, t);
     return {
+      priceBy: d[k('itemPriceBy')] === 'cheapest' ? 'cheapest' : 'recommended',
       priceNext, nextRun: cfg.mode === 'live' ? (nextAt.get(`${userId}:${kind}`) || null) : null,
       config: cfg, items: cache ? cache.items : [], listedAt: cache ? cache.at : null,
       runtime: d[k('itemRuntime')] || {}, log: (d[k('itemLog')] || []).slice(0, 100),
@@ -143,6 +147,13 @@ export function createItemsService(ctx, { fetchImpl, fetchGiven = !!fetchImpl, n
     return next;
   }
 
+  // Which other seller to follow: 'recommended' (the first listed seller) or 'cheapest' (the lowest price). Saved apart from the pricing settings.
+  async function setPriceBy(userId, kind, by) {
+    if (!['recommended', 'cheapest'].includes(by)) throw bad('invalid_price_by');
+    const r = await rt(userId);
+    r.data[KEY[kind]('itemPriceBy')] = by;
+    await persist(userId, r);
+  }
   async function setMode(userId, kind, mode) {
     if (!['off', 'live'].includes(mode)) throw bad('invalid_mode');
     if (mode === 'live') {
@@ -194,5 +205,5 @@ export function createItemsService(ctx, { fetchImpl, fetchGiven = !!fetchImpl, n
     }
   }
 
-  return { view, saveConfig, setMode, refresh, op, clearLog, runDue, bot, get, E, NAMES };
+  return { view, saveConfig, setPriceBy, setMode, refresh, op, clearLog, runDue, bot, get, E, NAMES };
 }

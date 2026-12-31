@@ -129,3 +129,25 @@ test('My items reads every page (12 pages of 50 = 600 items), not only the first
   assert.equal(r.body.items.length, 600);
   assert.deepEqual(asked, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
 });
+
+test('Cheapest pricing follows the lowest price; Recommended follows the first listed seller', async () => {
+  const { c, w } = await setup('it-cheap@example.com');
+  const asked = [];
+  const base = w.fetch;
+  // the product list in the site's own order puts a dearer seller first; sorted by price the cheapest comes first
+  w.fetch = async (url, init) => {
+    if (/\/product\?/.test(url)) { asked.push(url); return ok({ results: /isAscending=true/.test(url) ? [rival('r2', 25), rival('r1', 30)] : [rival('r1', 30), rival('r2', 25)] }); }
+    return base(url, init);
+  };
+  app.ctx.items = createItemsService(app.ctx, { fetchImpl: w.fetch, now: () => w.clock, sleep: async (ms) => { w.clock += ms; } });
+  assert.equal((await c.get('/api/me/pricing/items')).body.priceBy, 'recommended');
+  assert.equal((await c.put('/api/me/pricing/items/price-by', { by: 'nonsense' })).status, 400);
+  assert.equal((await c.put('/api/me/pricing/items/price-by', { by: 'cheapest' })).body.priceBy, 'cheapest');
+  await c.post('/api/me/pricing/items/refresh');
+  assert.equal((await c.put('/api/me/pricing/items/config', { config: cfg(c) })).status, 200);
+  await c.put('/api/me/pricing/items/mode', { mode: 'live' });
+  await app.ctx.items.runDue();
+  for (let i = 0; i < 200 && !w.puts.length; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(w.puts, [24.99]); // 25 (the cheapest) minus the step
+  assert.ok(asked.every((u) => /offerSortingCriterion=Price&isAscending=true/.test(u)));
+});
