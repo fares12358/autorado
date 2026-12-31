@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client.js';
-import { Alert, Badge, Button, Card, Input, PasswordInput, Toggle } from '../../components/ui/index.js';
+import { Alert, Badge, Button, Card, Input, PasswordInput, Select, Toggle } from '../../components/ui/index.js';
+import { Pager } from '../../components/Pager.jsx';
+import { AREAS as AREA_LIST, endOf, endText, isPermanent, statusOf, STATUS } from './accountStatus.js';
 import { BotBadges } from './Bots.jsx';
 import { PageTitle } from '../../components/layout/PageTitle.jsx';
 import { adminAuth } from '../../auth/makeAuth.jsx';
@@ -148,37 +150,86 @@ function UserForm({ id, data, defaults, canWrite, onDone }) {
   );
 }
 
+const TABS = [['all', 'All accounts'], ['expired', 'Expired'], ['soon', 'Expiring soon'], ['off', 'Disabled']];
+const SORTS = [['new', 'Newest first'], ['email', 'Email (A to Z)'], ['end', 'Ending soonest']];
+
+function StatCard({ label, value, tone, onClick, active }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={active}
+      className={`cursor-pointer rounded-xl border p-3 text-start ${active ? 'border-ink bg-card2' : 'border-line bg-card hover:border-acc-t'}`}>
+      <p className={`font-ui text-2xl font-extrabold ${tone || ''}`}>{value}</p>
+      <p className="text-xs text-mut">{label}</p>
+    </button>
+  );
+}
+
 export default function Users() {
   const { account } = adminAuth.useAuth();
   const nav = useNavigate();
-  const [q, setQ] = useState('');
-  const { data, loading, error } = useFetch(`/api/admin/users?q=${encodeURIComponent(q)}`);
-  const tone = { trial: 'warn', subscribed: 'ok', expired: 'err' };
+  const [f, setF] = useState({ tab: 'all', q: '', area: 'all', sort: 'new' });
+  const [pg, setPg] = useState({ page: 1, size: 25 });
+  const { data, loading, error } = useFetch('/api/admin/users');
+  const all = data?.users || [];
+  const st = useMemo(() => all.map((u) => [u, statusOf(u)]), [all]);
+  const count = (fn) => st.filter(([u, s]) => fn(u, s)).length;
+  const counts = { all: all.length, expired: count((_u, s) => s === 'expired'), soon: count((_u, s) => s === 'soon'), off: count((_u, s) => s === 'off') };
+  const paid = count((u, s) => u.access.state === 'subscribed' && (s === 'active' || s === 'soon'));
+  const trial = count((u, s) => u.access.state === 'trial' && (s === 'active' || s === 'soon'));
+  const set = (patch) => { setF((x) => ({ ...x, ...patch })); setPg((p) => ({ ...p, page: 1 })); };
+  const q = f.q.trim().toLowerCase();
+  const rows = st
+    .filter(([u, s]) => (f.tab === 'all' || s === f.tab) && (f.area === 'all' || u.permissions?.[f.area]) && (!q || `${u.email} ${u.store || ''}`.toLowerCase().includes(q)))
+    .sort(([a], [b]) => (f.sort === 'email' ? a.email.localeCompare(b.email) : f.sort === 'end' ? (new Date(endOf(a) || 8.64e15) - new Date(endOf(b) || 8.64e15)) : 0));
+  const page = rows.slice((pg.page - 1) * pg.size, pg.page * pg.size);
   return (
     <>
-      <PageTitle title="Users">
-        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-          <div className="min-w-40 flex-1 sm:w-64"><Input placeholder="Search email" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-          {can(account, 'users.write') && <Button variant="primary" onClick={() => nav('/admin/users/new')}>Add user</Button>}
-        </div>
-      </PageTitle>
+      <PageTitle title="Users">{can(account, 'users.write') && <Button variant="primary" onClick={() => nav('/admin/users/new')}>Add user</Button>}</PageTitle>
+      {error && <Alert tone="error">{error}</Alert>}
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <StatCard label="All accounts" value={counts.all} active={f.tab === 'all'} onClick={() => set({ tab: 'all' })} />
+        <StatCard label="Paid" value={paid} tone="text-ok" onClick={() => set({ tab: 'all' })} />
+        <StatCard label="On trial" value={trial} onClick={() => set({ tab: 'all' })} />
+        <StatCard label="Expiring in 7 days" value={counts.soon} tone={counts.soon ? 'text-acc-t' : ''} active={f.tab === 'soon'} onClick={() => set({ tab: 'soon' })} />
+        <StatCard label="Expired" value={counts.expired} tone={counts.expired ? 'text-err' : ''} active={f.tab === 'expired'} onClick={() => set({ tab: 'expired' })} />
+        <StatCard label="Disabled" value={counts.off} tone={counts.off ? 'text-err' : ''} active={f.tab === 'off'} onClick={() => set({ tab: 'off' })} />
+      </div>
       <Card>
-        {error && <Alert tone="error">{error}</Alert>}
-        {!loading && !data?.users.length && <p className="text-mut">No users.</p>}
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="text-mut"><tr><th className="py-2 text-start">Email</th><th className="text-start">Status</th><th className="text-start">Access</th><th className="text-start">Ends</th><th /></tr></thead>
-            <tbody>{data?.users.map((u) => (
-              <tr key={u.id} className="border-t border-line">
-                <td className="py-2">{u.email}</td>
-                <td><Badge tone={u.status === 'active' ? 'ok' : u.status === 'banned' ? 'err' : 'idle'}>{u.status}</Badge></td>
-                <td><Badge tone={tone[u.access.state]}>{u.access.state}</Badge></td>
-                <td>{fmtDay(u.access.subscriptionEndsAt || u.access.trialEndsAt)}</td>
-                <td className="text-end"><Button size="sm" onClick={() => nav(`/admin/users/${u.id}`)}>Open</Button></td>
-              </tr>
-            ))}</tbody>
-          </table>
+        <div role="tablist" className="mb-4 flex flex-wrap gap-1 border-b border-line">
+          {TABS.map(([k, n]) => (
+            <button key={k} role="tab" aria-selected={f.tab === k} onClick={() => set({ tab: k })}
+              className={`-mb-px cursor-pointer border-b-2 px-3 py-2 text-sm ${f.tab === k ? 'border-acc font-bold' : 'border-transparent text-mut hover:text-tx'}`}>
+              {n} <span className="ms-1 rounded-full bg-card2 px-2 text-xs">{counts[k]}</span>
+            </button>
+          ))}
         </div>
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <input type="search" aria-label="Search" placeholder="Search email or store" autoComplete="off" className="min-h-9 min-w-48 flex-1 rounded-lg border border-line bg-surface px-3" value={f.q} onChange={(e) => set({ q: e.target.value })} />
+          <Select aria-label="Section" value={f.area} onChange={(e) => set({ area: e.target.value })}>
+            <option value="all">All sections</option>{AREA_LIST.map(([k, n]) => <option key={k} value={k}>{n} allowed</option>)}
+          </Select>
+          <Select aria-label="Sort" value={f.sort} onChange={(e) => set({ sort: e.target.value })}>{SORTS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</Select>
+          <span className="text-sm text-mut">{rows.length === all.length ? `${all.length} accounts` : `${rows.length} of ${all.length} accounts`}</span>
+        </div>
+        {!loading && !rows.length && <p className="rounded-xl border border-dashed border-line p-6 text-center text-mut">{all.length ? 'No account matches. Change the tab, search or filters.' : 'No accounts yet.'}</p>}
+        {rows.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-mut"><tr><th className="py-2 text-start">Account</th><th className="text-start">Store</th><th className="text-start">Access</th><th className="text-start">Ends</th><th className="text-start">Sections</th><th className="text-start">Status</th><th /></tr></thead>
+              <tbody>{page.map(([u, s]) => (
+                <tr key={u.id} className="cursor-pointer border-t border-line hover:bg-card2" onClick={() => nav(`/admin/users/${u.id}`)}>
+                  <td className="py-2"><b className="font-medium">{u.email}</b><br /><span className="text-xs text-mut">Added {fmtDay(u.createdAt)}</span></td>
+                  <td>{u.store || <span className="text-mut">—</span>}</td>
+                  <td><Badge tone={{ trial: 'warn', subscribed: 'ok', expired: 'err' }[u.access.state]}>{{ trial: 'Trial', subscribed: 'Paid', expired: 'Ended' }[u.access.state]}</Badge></td>
+                  <td>{isPermanent(u) ? 'Permanent' : fmtDay(endOf(u))}{!isPermanent(u) && <><br /><span className={`text-xs ${s === 'expired' ? 'text-err' : s === 'soon' ? 'text-acc-t' : 'text-mut'}`}>{endText(u)}</span></>}</td>
+                  <td><span className="flex flex-wrap gap-1">{AREA_LIST.filter(([k]) => u.permissions?.[k]).map(([k, n]) => <Badge key={k} tone="idle">{n}</Badge>)}{!AREA_LIST.some(([k]) => u.permissions?.[k]) && <span className="text-mut">None</span>}</span></td>
+                  <td><Badge tone={STATUS[s][0]}>{STATUS[s][1]}</Badge></td>
+                  <td className="text-end"><Button size="sm" onClick={(e) => { e.stopPropagation(); nav(`/admin/users/${u.id}`); }}>Open</Button></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
+        <Pager total={rows.length} {...pg} onChange={setPg} />
       </Card>
     </>
   );

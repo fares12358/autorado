@@ -101,8 +101,10 @@ export function adminRouter(ctx) {
   // ----- users
   r.get('/users', ...need('users.read'), async (req, res) => {
     const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
-    const rows = (await store.find('users', {}, { sort: { createdAt: -1 }, limit: 500 })).filter((u) => !q || u.email.includes(q));
-    res.json({ users: rows.map(adminUserRow) });
+    const stores = new Map((await store.find('stores', {}, { limit: 5000 })).map((s) => [s.ownerUserId, s.name]));
+    const rows = (await store.find('users', {}, { sort: { createdAt: -1 }, limit: 5000 }))
+      .filter((u) => !q || u.email.includes(q) || String(stores.get(u.id) || '').toLowerCase().includes(q));
+    res.json({ users: rows.map((u) => ({ ...adminUserRow(u), store: stores.get(u.id) || null })) });
   });
   // Admin adds an account by hand: active at once (no email code), with the given permissions and dates.
   r.post('/users', ...need('users.write'), async (req, res) => {
