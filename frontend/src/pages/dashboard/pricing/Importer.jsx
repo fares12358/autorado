@@ -8,6 +8,7 @@ import { Alert, Badge, Button, Checkbox, Input, Modal, ProgressBar, Seg, SetRow 
 import { PageTitle } from '../../../components/layout/PageTitle.jsx';
 import { Pager } from '../../../components/Pager.jsx';
 import { ImporterRow } from './ImporterRow.jsx';
+import { BsSignStopFill } from 'react-icons/bs';
 import { userAuth } from '../../../auth/makeAuth.jsx';
 import { idbDel, idbGet, idbSet } from '../../../lib/idb.js';
 
@@ -17,19 +18,29 @@ const STATUS = { queued: ['Waiting', undefined], sending: ['Sending', 'warn'], d
 // What a row needs: Fix = a problem that blocks it, Same = already in my store or repeated in the list, Check = something not set, Ready = can be published.
 const rowStatus = (r) => (r.blocked ? 'fix' : r.dup ? 'same' : r.warns && r.warns.length ? 'check' : 'ready');
 const LOGKIND = { read: 'Read', cancel: 'Cancelled', error: 'Error', stop: 'Stopped', start: 'Started', done: 'Published', end: 'Finished', fail: 'Failed', cap: 'Daily limit', rest: 'Resting', image: 'Picture' };
+// Texts for the daily limit (kept together so they can be translated later).
+const T = {
+  limitBar: (used, cap) => `Limit reached (${used} of ${cap} today). Continues tomorrow.`,
+  limitNote: (cap) => `Your daily limit of ${cap} items is reached. The items still waiting are published by themselves tomorrow. You do not need to do anything.`,
+  limitBadge: 'Limit reached',
+};
+// The limit is reached when today's count is at the daily cap and items are still waiting (and the publish was not stopped by hand).
+const limitReached = (state, sum, queue) => !!state && Number(state.perDay) > 0 && Number(state.used) >= Number(state.perDay) && (sum.queued || 0) > 0 && !queue.paused;
 const MODES = [['pct', 'Change by %'], ['add', 'Add $'], ['mul', 'Multiply'], ['set', 'Set to $']];
 
 // Publishing progress from the queue itself: finished items out of all items, one every 20 seconds.
-function PublishBar({ queue, sum, onCancel }) {
+function PublishBar({ queue, sum, onCancel, limit }) {
   const total = queue.rows.length, fin = (sum.done || 0) + (sum.failed || 0) + (sum.unsure || 0), act = (sum.queued || 0) + (sum.sending || 0) > 0;
   const pct = total ? (fin / total) * 100 : 0;
   let label, tone = 'acc';
-  if (queue.paused) { label = `Stopped. ${fin} of ${total} done.${queue.stopped ? ` ${queue.stopped}` : ''}`; tone = 'warn'; }
+  if (limit) { label = T.limitBar(limit.used, limit.perDay); tone = 'warn'; }
+  else if (queue.paused) { label = `Stopped. ${fin} of ${total} done.${queue.stopped ? ` ${queue.stopped}` : ''}`; tone = 'warn'; }
   else if (act) label = `Publishing item ${Math.min(total, fin + 1)} of ${total}. One every 20 seconds.`;
   else { label = `Finished: ${sum.done || 0} published${sum.failed ? `, ${sum.failed} failed` : ''}${sum.unsure ? `, ${sum.unsure} to check on Eldorado` : ''}.`; tone = sum.failed || sum.unsure ? 'warn' : 'ok'; }
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <div className="min-w-60 flex-1"><ProgressBar pct={pct} label={label} tone={tone} pulse={act && !queue.paused} /></div>
+      {limit && <BsSignStopFill className="size-8 shrink-0 text-err" role="img" aria-label="Stopped: daily limit reached" />}
+      <div className="min-w-60 flex-1"><ProgressBar pct={pct} label={label} tone={tone} pulse={act && !queue.paused && !limit} /></div>
       {(act || queue.paused) && (sum.queued || 0) > 0 && <Button variant="danger" size="sm" onClick={onCancel}>Cancel import</Button>}
     </div>
   );
@@ -201,10 +212,11 @@ export default function Importer() {
   const allOn = page.length > 0 && page.every((r) => sel.has(r.id));
   const sum = (state && state.summary) || {};
   const active = (sum.queued || 0) + (sum.sending || 0) > 0;
+  const limit = limitReached(state, sum, queue) ? { used: state.used, perDay: state.perDay } : null;
 
   return (
     <div className="grid gap-4">
-      <PageTitle title="Item importer">{state && <Badge tone={state.used >= state.perDay ? 'warn' : 'ok'}>Today {state.used} of {state.perDay}</Badge>}</PageTitle>
+      <PageTitle title="Item importer">{state && <Badge tone={state.used >= state.perDay ? 'warn' : 'ok'}>{state.used >= state.perDay ? `${T.limitBadge}: ` : ''}Today {state.used} of {state.perDay}</Badge>}</PageTitle>
       {err && <Toast tone="error">{err}</Toast>}
       {note && <Toast tone="ok">{note}</Toast>}
 
@@ -224,7 +236,7 @@ export default function Importer() {
         {info?.seller && <p className="text-sm text-mut">{info.seller.name}: {rows.length} items ({(info.games || []).map((g) => `${g.name} ${g.count}`).join(', ')}). {info.note}</p>}
       </section>
 
-      {(active || queue.paused) && queue.rows.length > 0 && <PublishBar queue={queue} sum={sum} onCancel={cancelPublish} />}
+      {(active || queue.paused) && queue.rows.length > 0 && <PublishBar queue={queue} sum={sum} onCancel={cancelPublish} limit={limit} />}
 
       <div role="tablist" aria-label="Importer sections" className="flex flex-wrap gap-1 border-b border-line">
         {[['review', 'Review', rows.length], ['published', 'Published', (sum.done || 0) + (sum.queued || 0) + (sum.sending || 0) + (sum.failed || 0) + (sum.unsure || 0)], ['logs', 'Logs', 0]].map(([k, t, n]) => (
@@ -283,7 +295,8 @@ export default function Importer() {
       {tab === 'published' && queue.rows.length > 0 && (
         <section className="grid gap-3 rounded-xl border border-line bg-card p-4">
           <b>Published items</b>
-          {queue.rows.length > 0 && <PublishBar queue={queue} sum={sum} onCancel={cancelPublish} />}
+          {limit && <Alert tone="info">{T.limitNote(limit.perDay)}</Alert>}
+          {queue.rows.length > 0 && <PublishBar queue={queue} sum={sum} onCancel={cancelPublish} limit={limit} />}
           <p className="text-sm text-mut">{['queued', 'sending', 'done', 'failed', 'unsure'].map((k) => `${STATUS[k][0]} ${sum[k] || 0}`).join(' · ')}</p>
           {queue.stopped && <Alert tone="info">{queue.stopped}</Alert>}
           <div className="flex flex-wrap gap-2">
