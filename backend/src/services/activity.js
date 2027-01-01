@@ -3,8 +3,14 @@
 const KEEP = { bootLogs: 500, botRuns: 200, botErrors: 200 };
 const DAY = 86_400_000;
 
+// Keeping only the newest KEEP rows: looked at every 25th write (per collection and account), ids only. Old rows are never read in full.
+const writes = new Map();
 async function trim(store, coll, userId) {
-  const old = await store.find(coll, { userId }, { sort: { ts: -1 }, skip: KEEP[coll], limit: 100000 });
+  const k = `${coll}:${userId}`;
+  const n = (writes.get(k) || 0) + 1;
+  writes.set(k, n);
+  if (n % 25 !== 1) return;
+  const old = await store.find(coll, { userId }, { sort: { ts: -1 }, skip: KEEP[coll], limit: 100000, fields: ['id'] });
   if (old.length) await store.delete(coll, { id: { $in: old.map((o) => o.id) } });
 }
 // A log write must never crash the server. An entry's own `id` (the Eldorado request id) is kept as `requestId`: it must not become the row id,
@@ -26,9 +32,44 @@ export const appendRun = (store, userId, run) => add(store, 'botRuns', userId, r
 export const appendError = (store, userId, e) => add(store, 'botErrors', userId, e); // { kind, status, method, endpoint, detail, text }
 
 const state = async (store, userId) => (await store.findOne('botState', { userId })) || null;
+// The row's id is remembered, so a write is ONE call (no read first). If the row is gone, it is looked up again.
+const stateIds = new WeakMap(); // store -> Map(userId -> row id)
 async function setState(store, userId, patch) {
+  let ids = stateIds.get(store);
+  if (!ids) stateIds.set(store, (ids = new Map()));
+  const known = ids.get(userId);
+  if (known && (await store.update('botState', { id: known }, patch))) return;
   const s = await state(store, userId);
-  if (s) await store.update('botState', { id: s.id }, patch); else await store.insert('botState', { userId, ...patch });
+  if (s) { ids.set(userId, s.id); await store.update('botState', { id: s.id }, patch); }
+  else ids.set(userId, (await store.insert('botState', { userId, ...patch })).id);
+}
+
+// ---- boost chats waiting for the buyer: one small row each in `pendingChats` (they used to sit inside botState and made it huge) ----
+export const PENDING_MAX_MS = 3600e3; // fares: a chat the buyer has not opened within 1 hour is given up
+export const pendingDelay = (ageMs) => (ageMs < 300e3 ? 5_000 : 20_000); // looked at every 5 s in the first 5 minutes, then every 20 s
+export async function putPending(store, userId, req, plan, at, patch = {}) {
+  const row = await store.findOne('pendingChats', { userId, requestId: req.id });
+  if (row) { await store.update('pendingChats', { id: row.id }, patch); return row.id; }
+  const fresh = await store.insert('pendingChats', { userId, requestId: req.id, req: { id: req.id, buyer: req.buyer, buyerStartsChat: req.buyerStartsChat }, plan, since: at, tries: 0, nextCheckAt: at + pendingDelay(0), ...patch });
+  return fresh.id;
+}
+export const getPending = (store, userId, requestId) => store.findOne('pendingChats', { userId, requestId });
+export const dropPending = (store, userId, requestId) => store.delete('pendingChats', { userId, requestId });
+export const countPending = (store, userId) => store.count('pendingChats', { userId });
+export const duePending = (store, userId, at, limit) => store.find('pendingChats', { userId, nextCheckAt: { $lte: at } }, { sort: { nextCheckAt: 1 }, limit });
+export const expirePending = (store, userId, at) => store.delete('pendingChats', { userId, since: { $lt: at - PENDING_MAX_MS } });
+export const touchPending = (store, id, patch) => store.update('pendingChats', { id }, patch);
+// Old versions kept the waiting chats inside botState. Move the young ones over, drop the rest. Returns { moved, dropped }.
+export async function migratePending(store, userId, st, at) {
+  const old = st && st.pendingChats;
+  if (!old || typeof old !== 'object') return { moved: 0, dropped: 0 };
+  let moved = 0, dropped = 0;
+  for (const [id, w] of Object.entries(old)) {
+    if (at - (w.since || 0) > PENDING_MAX_MS) { dropped += 1; continue; }
+    try { await store.insert('pendingChats', { userId, requestId: id, req: w.req, plan: w.plan, since: w.since || at, tries: w.tries || 0, nextCheckAt: Math.max(w.retryAt || 0, at) }); moved += 1; } catch { /* already moved */ }
+  }
+  await setState(store, userId, { pendingChats: null });
+  return { moved, dropped };
 }
 
 // ---- boost log ----
@@ -102,13 +143,14 @@ const startOfDay = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); retur
 
 export async function botStatus(store, userId, now = Date.now()) {
   const st = (await state(store, userId)) || {};
-  const logs = (await store.find('bootLogs', { userId, ts: { $gte: now - DAY } }, { sort: { ts: -1 }, limit: 600 }));
+  // Only the few fields the numbers need (a full log row carries the whole request and price breakdown).
+  const logs = (await store.find('bootLogs', { userId, ts: { $gte: now - DAY } }, { sort: { ts: -1 }, limit: 600, fields: ['ts', 'kind', 'action', 'outcome', 'gameName', 'game', 'category', 'buyer', 'price', 'delivery'] }));
   const today = logs.filter((l) => l.ts >= startOfDay(now) && l.kind === 'request');
   const sent = (l) => String(l.outcome || '').startsWith('SENT');
   return {
     lastCheckAt: st.lastCheckAt || null,
     backoffUntil: st.backoffUntil && st.backoffUntil > now ? st.backoffUntil : null,
-    waitingChats: Object.keys(st.pendingChats || {}).length,
+    waitingChats: await countPending(store, userId),
     today: { requests: today.length, offers: today.filter(sent).length, skipped: today.filter((l) => l.action !== 'offer').length, errors: logs.filter((l) => l.kind === 'error' && l.ts >= startOfDay(now)).length },
     recent: logs.filter((l) => l.kind === 'request' && sent(l)).slice(0, 5).map((l) => ({ ts: l.ts, game: l.gameName || l.game, category: l.category, buyer: l.buyer, price: l.price, delivery: l.delivery })),
   };

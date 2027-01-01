@@ -107,3 +107,18 @@ test('admin page data: off by default, read only, needs the settings.read permis
   const { c: none } = await seedAdmin(app, { email: 'trace-none@example.com', roleName: 'TraceNone', permissions: ['limits.read'] });
   assert.equal((await none.get('/api/admin/trace')).status, 403);
 });
+
+test('Eldorado call counters: own and all calls before a 429, per endpoint', async () => {
+  const { createTrace } = await import('../src/lib/trace.js');
+  let t = 1000;
+  const tr = createTrace({ clock: () => t });
+  for (let i = 0; i < 5; i++) { tr.eldoCall('a', 'GET /x'); t += 100; }
+  tr.eldoCall('b', 'GET /y');
+  tr.eldoLimit('a', 'GET /x', 429);
+  tr.keep('listItemFields', ['id']);
+  const snap = tr.snapshot();
+  assert.equal(snap.eldorado.callsLast60s, 6);
+  assert.equal(snap.eldorado.limits[0].ownLast10s, 5);
+  assert.equal(snap.eldorado.limits[0].allLast10s, 6);
+  assert.deepEqual(snap.kept.listItemFields, ['id']);
+});

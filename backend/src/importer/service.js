@@ -44,10 +44,12 @@ export function createImporterService(ctx, { fetchImpl, fetchGiven = !!fetchImpl
     runtimes.set(userId, r);
     return r;
   }
+  const queuedOf = (data) => { const q = data?.importQueue; return !!(q && !q.paused && (q.rows || []).some((x) => x.status === 'queued')); }; // the scheduler reads only this
   const persist = (userId, r) => {
     r.saving = r.saving.then(async () => {
-      if (r.hasRow) await store.update('importData', { userId }, { data: r.data });
-      else { await store.insert('importData', { userId, data: r.data }); r.hasRow = true; }
+      const queued = queuedOf(r.data);
+      if (r.hasRow) await store.update('importData', { userId }, { data: r.data, queued });
+      else { await store.insert('importData', { userId, data: r.data, queued }); r.hasRow = true; }
     }).catch((e) => console.error('[importer] save failed:', e?.message));
     return r.saving;
   };
@@ -166,9 +168,14 @@ export function createImporterService(ctx, { fetchImpl, fetchGiven = !!fetchImpl
 
   const call = async (userId, type, extra = {}) => (await bot(userId)).handle({ type: `import:${type}`, ...extra });
   async function wakeAll() { // the scheduler: continue queues that rested (the extension used an alarm every minute)
-    for (const row of await store.find('importData', {}, { limit: 100000 })) {
-      const q = row.data?.importQueue;
-      if (q && !q.paused && (q.rows || []).some((x) => x.status === 'queued')) { try { await (await bot(row.userId)).onAlarm(); } catch { /* one account must not stop the others */ } }
+    for (let row of await store.find('importData', {}, { limit: 100000, fields: ['userId', 'queued'] })) {
+      if (row.queued === undefined) { // saved before the summary existed
+        const full = await store.findOne('importData', { userId: row.userId });
+        if (!full) continue;
+        row = { userId: full.userId, queued: queuedOf(full.data) };
+        await store.update('importData', { userId: row.userId }, { queued: row.queued });
+      }
+      if (row.queued) { try { await (await bot(row.userId)).onAlarm(); } catch { /* one account must not stop the others */ } }
     }
   }
   const api = {

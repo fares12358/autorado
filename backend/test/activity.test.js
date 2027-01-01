@@ -39,7 +39,8 @@ test('boost log: filters, status counts, paging, per user', async () => {
 test('the log keeps the newest 500 entries only', async () => {
   const { user } = await registerUser(app, 'ac3@example.com');
   for (let i = 0; i < 505; i++) await appendLog(app.store, user.id, offer(0, { ts: T + i }));
-  assert.equal(await app.store.count('bootLogs', { userId: user.id }), 500);
+  const n = await app.store.count('bootLogs', { userId: user.id }); // trimmed every 25th write, so a few extra rows may wait
+  assert.ok(n >= 500 && n <= 525, `rows: ${n}`);
 });
 
 test('Activity: runs, errors and Eldorado limits in one list; Clear hides older ones', async () => {

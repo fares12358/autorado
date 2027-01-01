@@ -83,6 +83,29 @@ export default function Trace() {
             <p className="mt-2 text-sm text-mut"><code>api:</code> = calls made by the website, the others are made by the bot. Big "Size KB" on itemData or importData means the scan each second is heavy.</p>
           </Card>
 
+          <Card title="Eldorado calls (last 60 seconds)">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Num label="All accounts together" value={s.eldorado?.callsLast60s ?? 0} hint="calls to Eldorado in the last 60 s" />
+              <div className="sm:col-span-2">
+                <Table head={['Account', 'Calls in 60 s']} rows={(s.eldorado?.perUser || []).map((u) => [<code key="u">{u.user}</code>, u.n])} empty="No calls yet." />
+              </div>
+            </div>
+            <div className="mt-3"><Table head={['Call', 'Calls in 60 s']} rows={(s.eldorado?.perEndpoint || []).map((e) => [<code key="e">{e.endpoint}</code>, e.n])} empty="No calls yet." /></div>
+          </Card>
+
+          <Card title="Eldorado 429 / 403 (what was happening just before)">
+            <Table head={['When', 'Account', 'Call', 'Code', 'Own calls 10 s / 30 s / 60 s', 'Same call 60 s', 'All accounts 10 s / 60 s']}
+              rows={(s.eldorado?.limits || []).map((l) => [fmtDate(l.at), <code key="u">{l.user}</code>, <code key="e">{l.endpoint}</code>, l.status, `${l.ownLast10s} / ${l.ownLast30s} / ${l.ownLast60s}`, l.sameEndpointLast60s, `${l.allLast10s} / ${l.allLast60s}`])}
+              empty="No 429 or 403 since the server started." />
+            <p className="mt-2 text-sm text-mut">This shows if Eldorado limits by the number of calls of one account, of one call type, or of the whole server.</p>
+          </Card>
+
+          {s.kept?.listItemFields && (
+            <Card title="Field names of a listed request (names only)">
+              <p className="break-words text-sm"><code>{s.kept.listItemFields.join(', ')}</code></p>
+            </Card>
+          )}
+
           <Card title="Latest requests handled">
             <Table head={['When', 'Request', 'Result', 'Age at detect', 'Waited in cycle', 'DB r/w', 'Steps']}
               rows={s.recent.requests.map((r) => [fmtDate(r.at), <code key="i">{r.meta.req}</code>, r.meta.outcome || r.error || '—', `${f(r.meta.ageAtDetectMs)} ms`, `${f(r.meta.queuedMs)} ms`, `${r.reads}/${r.writes}`, <span key="c" className="text-xs">{chain(r.marks)}</span>])}
