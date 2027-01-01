@@ -26,7 +26,7 @@ export function normalizeEndpoint(path) {
 
 const scrub = (s, secrets) => secrets.filter((x) => x && x.length > 5).reduce((o, x) => o.split(x).join('***'), String(s ?? ''));
 
-export function createEldoradoClient({ base = DEFAULT_BASE, fetchImpl = fetch, onLimit, timeoutMs = 30000 } = {}) {
+export function createEldoradoClient({ base = DEFAULT_BASE, fetchImpl = fetch, onLimit, onCall, timeoutMs = 30000 } = {}) {
   const root = base.replace(/\/+$/, '');
 
   async function send(method, path, { body, token, secrets = [] } = {}) {
@@ -34,6 +34,7 @@ export function createEldoradoClient({ base = DEFAULT_BASE, fetchImpl = fetch, o
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (token) headers.Authorization = `Bearer ${token}`; // never a cookie, never an XSRF header
     let res;
+    try { onCall?.({ endpoint: `${method} ${normalizeEndpoint(path)}` }); } catch { /* counting only */ }
     try {
       res = await fetchImpl(root + path, { method, headers, redirect: 'manual', body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) });
     } catch (e) {
@@ -46,7 +47,9 @@ export function createEldoradoClient({ base = DEFAULT_BASE, fetchImpl = fetch, o
     const out = { status: res.status, json, retryAfter: retryAfter ? scrub(retryAfter, []) : null };
     if (res.status === 429 || res.status === 403) {
       onLimit?.({ endpoint: `${method} ${normalizeEndpoint(path)}`, status: res.status, retryAfter: out.retryAfter });
-      throw new EldoradoError(res.status === 429 ? 'rate_limit' : 'forbidden', res.status, `Eldorado answered ${res.status}`);
+      const err = new EldoradoError(res.status === 429 ? 'rate_limit' : 'forbidden', res.status, `Eldorado answered ${res.status}`);
+      err.retryAfter = out.retryAfter;
+      throw err;
     }
     if (json === null && /^\s*<(!doctype|html)/i.test(text)) throw new EldoradoError('blocked', res.status, 'Eldorado answered with a web page (bot check?)');
     return out;

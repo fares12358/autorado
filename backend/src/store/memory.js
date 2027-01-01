@@ -1,6 +1,7 @@
 // In-memory store for tests and local dev. Same interface as the Mongo store (see store/mongo.js).
 import { randomUUID } from 'node:crypto';
 import { UNIQUES, DuplicateKeyError } from './schema.js';
+import { changed } from './changes.js';
 
 const val = (v) => (v instanceof Date ? v.getTime() : v);
 
@@ -23,6 +24,21 @@ function match(doc, filter) {
   });
 }
 const clone = (d) => structuredClone(d);
+// Keeps only the wanted fields (dotted paths like 'value.mode' are fine). `id` is always kept. Same result as a Mongo projection.
+function pick(doc, fields) {
+  if (!fields) return clone(doc);
+  const out = { id: doc.id };
+  for (const f of fields) {
+    const parts = f.split('.');
+    let src = doc, dst = out;
+    for (let i = 0; i < parts.length; i++) {
+      if (src === null || typeof src !== 'object' || !(parts[i] in src)) break;
+      if (i === parts.length - 1) dst[parts[i]] = structuredClone(src[parts[i]]);
+      else { dst[parts[i]] = dst[parts[i]] && typeof dst[parts[i]] === 'object' ? dst[parts[i]] : {}; dst = dst[parts[i]]; src = src[parts[i]]; }
+    }
+  }
+  return out;
+}
 
 export function createMemoryStore() {
   const data = new Map();
@@ -38,20 +54,21 @@ export function createMemoryStore() {
       const d = clone({ ...doc, id: doc.id || randomUUID() });
       if (clash(coll, d)) throw new DuplicateKeyError(coll);
       table(coll).push(d);
+      changed(coll);
       return clone(d);
     },
-    async findOne(coll, filter = {}) {
+    async findOne(coll, filter = {}, { fields } = {}) {
       const d = table(coll).find((o) => match(o, filter));
-      return d ? clone(d) : null;
+      return d ? pick(d, fields) : null;
     },
-    async find(coll, filter = {}, { sort, limit, skip = 0 } = {}) {
+    async find(coll, filter = {}, { sort, limit, skip = 0, fields } = {}) {
       let rows = table(coll).filter((o) => match(o, filter));
       if (sort) {
         const [[f, dir]] = Object.entries(sort);
         rows = [...rows].sort((a, b) => (val(a[f]) > val(b[f]) ? 1 : val(a[f]) < val(b[f]) ? -1 : 0) * dir);
       }
       rows = rows.slice(skip, limit ? skip + limit : undefined);
-      return rows.map(clone);
+      return rows.map((d) => pick(d, fields));
     },
     // Sets fields on every match. Returns how many changed. A filter with a condition makes it a compare-and-set.
     async update(coll, filter, set) {
@@ -61,6 +78,7 @@ export function createMemoryStore() {
         if (clash(coll, next, o)) throw new DuplicateKeyError(coll);
         Object.assign(o, next);
       }
+      if (rows.length) changed(coll);
       return rows.length;
     },
     async delete(coll, filter) {
@@ -68,6 +86,7 @@ export function createMemoryStore() {
       const keep = t.filter((o) => !match(o, filter));
       const n = t.length - keep.length;
       data.set(coll, keep);
+      if (n) changed(coll);
       return n;
     },
     async count(coll, filter = {}) {

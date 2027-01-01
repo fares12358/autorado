@@ -66,10 +66,13 @@ export function createItemsService(ctx, { fetchImpl, fetchGiven = !!fetchImpl, n
     runtimes.set(userId, r);
     return r;
   }
+  // A small summary is saved next to the big data, so the scheduler reads only this (who is Live and how often) and not every account's full data.
+  const liveOf = (data) => Object.fromEntries(KINDS.map((kind) => { const c = data?.[KEY[kind]('itemPricing')]; return [kind, { on: !!c && c.mode === 'live', runSeconds: c ? E.mergeConfig(c).runSeconds : 0 }]; }));
   const persist = (userId, r) => {
     r.saving = r.saving.then(async () => {
-      if (r.hasRow) await store.update('itemData', { userId }, { data: r.data });
-      else { await store.insert('itemData', { userId, data: r.data }); r.hasRow = true; }
+      const live = liveOf(r.data);
+      if (r.hasRow) await store.update('itemData', { userId }, { data: r.data, live });
+      else { await store.insert('itemData', { userId, data: r.data, live }); r.hasRow = true; }
     }).catch((e) => console.error('[items] save failed:', e?.message));
     return r.saving;
   };
@@ -199,15 +202,19 @@ export function createItemsService(ctx, { fetchImpl, fetchGiven = !!fetchImpl, n
     notifyText(ctx, userId, `Autorado: ${kind === 'items' ? 'item' : 'top-up'} pricing was switched Off. Reason: ${why}.`).catch(() => {});
   }
   async function runDue() {
-    const rows = await store.find('itemData', {}, { limit: 100000 });
-    for (const row of rows) {
+    const rows = await store.find('itemData', {}, { limit: 100000, fields: ['userId', 'live'] });
+    for (let row of rows) {
+      if (!row.live) { // saved before the summary existed: read the full row once and write the summary
+        const full = await store.findOne('itemData', { userId: row.userId });
+        if (!full) continue;
+        row = { userId: full.userId, live: liveOf(full.data) };
+        await store.update('itemData', { userId: row.userId }, { live: row.live });
+      }
       for (const kind of KINDS) {
-        const cfgRaw = row.data?.[KEY[kind]('itemPricing')];
-        if (!cfgRaw || cfgRaw.mode !== 'live') continue;
+        if (!row.live[kind]?.on) continue;
         const id = `${row.userId}:${kind}`;
         if (now() < (nextAt.get(id) || 0)) continue;
-        const cfg = E.mergeConfig(cfgRaw);
-        nextAt.set(id, now() + cfg.runSeconds * 1000);
+        nextAt.set(id, now() + (row.live[kind].runSeconds || 60) * 1000);
         const why = await lockReason(row.userId, kind);
         if (why) { await haltFor(row.userId, kind, why); continue; }
         // not awaited: a slow account never holds up the others (each account's own calls are queued by the engine)

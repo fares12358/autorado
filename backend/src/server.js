@@ -21,7 +21,7 @@ const cfg = loadConfig();
 // BOOST_TRACE=on: a stop-watch around the boost bot and the database (records only, changes nothing). Off = no-op.
 const trace = cfg.boostTrace ? createTrace({ file: path.join(uploadDir(), 'trace', 'boost-trace.log') }) : noopTrace;
 const store = trace.wrapStore(await openStore(cfg));
-const ctx = { cfg, store, trace, mailer: createMailer(cfg), eldorado: createEldorado(cfg), ring: loadKeyRing(cfg), notifier: createNotifier(cfg) };
+const ctx = { cfg, store, trace, cacheMs: 15000, mailer: createMailer(cfg), eldorado: createEldorado(cfg), ring: loadKeyRing(cfg), notifier: createNotifier(cfg) };
 trace.start(store);
 // Local dev only: the in-memory store starts empty, so ADMIN_EMAIL/ADMIN_PASSWORD create an admin at boot.
 if (store.kind === 'memory' && process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) await seedAdmin(store, cfg, process.env.ADMIN_EMAIL.toLowerCase(), process.env.ADMIN_PASSWORD);

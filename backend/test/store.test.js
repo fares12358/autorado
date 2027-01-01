@@ -59,3 +59,14 @@ test('credentials envelope: round trip, tamper and wrong key fail, no plaintext'
   assert.notEqual(JSON.stringify(encryptJson(ring, { a: 1 })), JSON.stringify(encryptJson(ring, { a: 1 }))); // fresh keys and IVs
   assert.throws(() => loadKeyRing({ credentialsKey: 'c2hvcnQ=' }));
 });
+
+test('find/findOne with fields returns only those fields (and the id); dotted paths work', async () => {
+  const { createMemoryStore } = await import('../src/store/memory.js');
+  const s = createMemoryStore();
+  await s.insert('things', { userId: 'u', big: 'x'.repeat(50), value: { mode: 'live', other: 1 } });
+  const [row] = await s.find('things', {}, { fields: ['userId', 'value.mode'] });
+  assert.deepEqual(Object.keys(row).sort(), ['id', 'userId', 'value']);
+  assert.deepEqual(row.value, { mode: 'live' });
+  const one = await s.findOne('things', { userId: 'u' }, { fields: ['userId'] });
+  assert.equal(one.big, undefined);
+});

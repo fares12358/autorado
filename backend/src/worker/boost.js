@@ -10,7 +10,8 @@ import { decryptJson } from '../lib/secrets.js';
 import { DuplicateKeyError } from '../store/schema.js';
 import { accessState } from '../services/defaults.js';
 import { loadSettings, haltLive } from '../services/botSettings.js';
-import { appendLog, appendRun, appendError, getState, patchState } from '../services/activity.js';
+import { appendLog, appendRun, appendError, getState, patchState, PENDING_MAX_MS, pendingDelay, putPending, getPending, dropPending as dropPendingRow, duePending, expirePending, touchPending, migratePending } from '../services/activity.js';
+import { changes } from '../store/changes.js';
 import { notifyOffer, notifyText } from '../services/alerts.js';
 import { recordLimitEvent } from '../services/limits.js';
 import { readImageFile } from '../services/chatImages.js';
@@ -18,13 +19,16 @@ import { sectionAllowed, gameAllowed } from '../services/permissions.js';
 import { noopTrace } from '../lib/trace.js';
 
 const WAIT_429_MS = 60_000; // fares: on a 429 wait 60 s
-const SEEN_KEEP = 600;
-const PENDING_MAX_MS = 48 * 3600e3;
+const SEEN_KEEP = 100; // the list holds at most 20 active requests, so the last 100 ids are plenty
+const CHECKS_PER_CYCLE = 3; // waiting chats looked at per cycle (each one is an Eldorado call)
+const LAST_CHECK_EVERY_MS = 10_000; // 'last check' on the website is written at most this often
+const RUN_WRITE_EVERY_MS = 30_000;
 const CHAT_RETRY_MS = 60_000, CHAT_TRIES = 3;
 const MAX_OFFER_RETRIES = 5;
 const errText = (e) => `${e?.message || e}${e?.detail ? ` (${e.detail})` : ''}`;
 
 export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), detailGapMs = 700 } = {}) {
+  let keysKept = false;
   const { store, ring } = ctx;
   const tr = ctx.trace || noopTrace; // timing only (BOOST_TRACE), never changes what the bot does
   const short = (id) => String(id || '').slice(0, 8);
@@ -33,9 +37,34 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
   const retries = new Map(); // requestId -> offer retries after 429/403
   const inflight = new Set(); // background chat jobs
   const track = (p) => { inflight.add(p); p.finally(() => inflight.delete(p)); return p; };
+  const holds = new Map(); // userId -> until when the WHOLE bot waits (429 on the list, a request or an offer)
+  const chatPause = new Map(); // userId -> until when only the waiting-chat checks and chat sends rest (429 on chat calls)
+  const runs = new Map(); // userId -> the open run row and its counters, written every 30 s
+  const lastCheckWrite = new Map();
+  const lastExpire = new Map();
+
+  // A few rows are kept in memory for a few seconds (ctx.cacheMs, set by the server; 0 = off). The stores tell us when a collection
+  // is written, so a save on the website is seen at once.
+  const cacheMs = Number(ctx.cacheMs) || 0;
+  const memo = new Map();
+  changes.on('changed', (coll) => { if (!cacheMs) return; const p = `${coll}:`; for (const k of [...memo.keys()]) if (k.startsWith(p)) memo.delete(k); });
+  async function cached(coll, userId, load) {
+    if (!cacheMs) return load();
+    const key = `${coll}:${userId}`, hit = memo.get(key);
+    if (hit && hit.exp > Date.now()) return hit.v;
+    const v = await load();
+    memo.set(key, { v, exp: Date.now() + cacheMs });
+    return v;
+  }
+  const settingsFor = async (userId) => {
+    const r = await cached('userSettings', userId, () => loadSettings(store, userId));
+    return cacheMs ? structuredClone(r.settings) : r.settings;
+  };
+  const userFor = (userId) => cached('users', userId, () => store.findOne('users', { id: userId }));
 
   const clientFor = (userId, section = 'boost') => createClient({
-    onLimit: (e) => { recordLimitEvent(store, { userId, section, endpoint: e.endpoint, status: e.status, retryAfter: e.retryAfter, waitedS: WAIT_429_MS / 1000 }).catch(() => {}); },
+    onCall: (e) => tr.eldoCall(short(userId), e.endpoint),
+    onLimit: (e) => { tr.eldoLimit(short(userId), e.endpoint, e.status); recordLimitEvent(store, { userId, section, endpoint: e.endpoint, status: e.status, retryAfter: e.retryAfter, waitedS: WAIT_429_MS / 1000 }).catch(() => {}); },
   });
 
   async function tokenFor(userId, client) {
@@ -57,9 +86,9 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
     if (user.status !== 'active') return 'the account is not active';
     if (!sectionAllowed(user, 'boost')) return 'Boosting is not allowed for this account';
     if (accessState(user) === 'expired') return 'the access (trial or subscription) ended';
-    const cred = await store.findOne('credentials', { userId: user.id });
+    const cred = await cached('credentials', user.id, () => store.findOne('credentials', { userId: user.id }, { fields: ['status'] }));
     if (!cred || cred.status !== 'ok') return 'there are no working Eldorado keys';
-    if (!(await store.findOne('stores', { ownerUserId: user.id }))) return 'this account has no approved store';
+    if (!(await cached('stores', user.id, () => store.findOne('stores', { ownerUserId: user.id }, { fields: ['ownerUserId'] })))) return 'this account has no approved store';
     return null;
   }
 
@@ -92,18 +121,8 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
   // ---------- chat ----------
   const chatNote = (userId, req, text, extra) => log(userId, { kind: 'info', id: req.id, chat: true, text: `Chat with ${req.buyer}: ${text}`, ...extra });
 
-  async function addPending(userId, req, plan, patch = {}) {
-    const st = (await getState(store, userId)) || {};
-    const pending = { ...(st.pendingChats || {}) };
-    pending[req.id] = { req: { id: req.id, buyer: req.buyer, buyerStartsChat: req.buyerStartsChat }, plan, since: pending[req.id]?.since || now(), tries: 0, retryAt: 0, ...pending[req.id], ...patch };
-    await patchState(store, userId, { pendingChats: pending });
-  }
-  async function dropPending(userId, id) {
-    const st = (await getState(store, userId)) || {};
-    if (!st.pendingChats?.[id]) return;
-    const pending = { ...st.pendingChats }; delete pending[id];
-    await patchState(store, userId, { pendingChats: pending });
-  }
+  const addPending = (userId, req, plan, patch = {}) => putPending(store, userId, req, plan, now(), patch);
+  const dropPending = (userId, id) => dropPendingRow(store, userId, id);
 
   // Sends the chat for one request. conversationId null = open it first. Returns 'sent' | 'wait' | 'skipped' | 'failed'.
   const sendChatFor = (user, req, plan, conversationId) => tr.scope('chat', { req: short(req.id), opened: !conversationId }, async () => {
@@ -119,7 +138,7 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
     try {
       if (plan.delaySeconds) await sleep(plan.delaySeconds * 1000);
       tr.mark('delay_done', { delayS: plan.delaySeconds || 0 });
-      const { settings } = await loadSettings(store, user.id);
+      const settings = await settingsFor(user.id);
       tr.mark('settings');
       if (settings.mode !== 'live') { await release(user.id, key); await chatNote(user.id, req, 'not sent now, the bot is Off. It waits and sends when Live is back.'); await addPending(user.id, req, plan); return 'wait'; }
       const token = await tokenFor(user.id, client);
@@ -152,15 +171,14 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
     } catch (e) {
       await release(user.id, key); // a failed send never counts as sent
       if (e instanceof EldoradoError && (e.kind === 'rate_limit' || e.kind === 'forbidden')) {
-        await backoff(user.id, `Eldorado limited the chat (${e.status})`);
-        await addPending(user.id, req, plan, { retryAt: now() + WAIT_429_MS });
-        await chatNote(user.id, req, `Eldorado limited the chat (${e.status}). It waits 60 s and tries again by itself.`);
+        chatPause.set(user.id, now() + WAIT_429_MS); // only the chat rests: new requests and offers go on
+        await addPending(user.id, req, plan, { retryAt: now() + WAIT_429_MS, nextCheckAt: now() + WAIT_429_MS });
+        await chatNote(user.id, req, `Eldorado limited the chat (${e.status}). The chat waits 60 s and tries again by itself (offers are not held).`);
         return 'wait';
       }
-      const st = (await getState(store, user.id)) || {};
-      const tries = (st.pendingChats?.[req.id]?.tries || 0) + 1;
+      const tries = ((await getPending(store, user.id, req.id))?.tries || 0) + 1;
       if (tries < CHAT_TRIES) {
-        await addPending(user.id, req, plan, { tries, retryAt: now() + CHAT_RETRY_MS });
+        await addPending(user.id, req, plan, { tries, retryAt: now() + CHAT_RETRY_MS, nextCheckAt: now() + CHAT_RETRY_MS });
         await chatNote(user.id, req, `FAILED (${tries}/${CHAT_TRIES}): ${errText(e)}. Trying again in 60 s.`);
       } else {
         await dropPending(user.id, req.id);
@@ -180,20 +198,40 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
     await chatNote(user.id, req, 'chat skipped for now: the buyer starts the chat. Waiting for the buyer to open it, then the message is sent.');
   }
 
+  // Chats waiting for the buyer to open them. At most CHECKS_PER_CYCLE per cycle, each one only when it is due (every 5 s in its first
+  // 5 minutes, every 20 s after that), and given up after 1 hour. A 429 here only pauses these checks.
   async function checkPending(user, client, token) {
-    const st = (await getState(store, user.id)) || {};
-    tr.note({ pending: Object.keys(st.pendingChats || {}).length });
-    for (const [id, w] of Object.entries(st.pendingChats || {})) {
-      if (now() - w.since > PENDING_MAX_MS) { await dropPending(user.id, id); await chatNote(user.id, w.req, 'gave up waiting: the buyer did not open the chat within 2 days'); continue; }
-      if (w.retryAt && now() < w.retryAt) continue;
-      const detail = await client.getRequest(token, id);
+    const t = now();
+    if ((chatPause.get(user.id) || 0) > t) return;
+    if (t - (lastExpire.get(user.id) || 0) > 60_000) {
+      lastExpire.set(user.id, t);
+      const n = await expirePending(store, user.id, t);
+      if (n) await log(user.id, { kind: 'info', chat: true, text: `${n} waiting chat(s) given up: the buyer did not open the chat within 1 hour.` });
+    }
+    const due = await duePending(store, user.id, t, CHECKS_PER_CYCLE);
+    tr.note({ pending: due.length });
+    for (const w of due) {
+      let detail;
+      try { detail = await client.getRequest(token, w.requestId); }
+      catch (e) {
+        if (e instanceof EldoradoError && e.kind === 'rejected') throw e; // the keys: handled by the cycle
+        if (e instanceof EldoradoError && (e.kind === 'rate_limit' || e.kind === 'forbidden')) {
+          chatPause.set(user.id, t + WAIT_429_MS);
+          await log(user.id, { kind: 'info', text: `Eldorado limited the waiting-chat checks (${e.status}). Only those checks wait 60 s; new requests and offers go on.` });
+          return;
+        }
+        await touchPending(store, w.id, { nextCheckAt: t + 20_000 }); // any other error: later, the cycle goes on
+        continue;
+      }
       const convId = detail?.sellerDetails?.talkJsConversationId;
-      if (!convId && w.req.buyerStartsChat !== false) continue; // the buyer has not opened it yet
+      if (!convId && w.req.buyerStartsChat !== false) { await touchPending(store, w.id, { nextCheckAt: t + pendingDelay(t - w.since) }); continue; } // the buyer has not opened it yet
+      await touchPending(store, w.id, { nextCheckAt: t + 30_000 }); // a send starts now: no second one meanwhile
       track(sendChatFor(user, w.req, w.plan, convId || null).catch(() => {}));
     }
   }
 
   async function backoff(userId, why) {
+    holds.set(userId, now() + WAIT_429_MS);
     await patchState(store, userId, { backoffUntil: now() + WAIT_429_MS });
     await log(userId, { kind: 'info', text: `${why}. The bot waits 60 s.` });
   }
@@ -226,7 +264,7 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
     if (!plan) entry.chatOutcome = 'no chat: the Chat switch is off for this category (or its text and picture are both empty)';
 
     // ---- guards, in this order, right before sending ----
-    const fresh = await loadSettings(store, user.id);
+    const fresh = { settings: await settingsFor(user.id) };
     if (fresh.settings.mode !== 'live') { entry.outcome = 'not sent: the bot was switched Off'; await log(user.id, entry); return 'skipped'; }
     tr.mark('fresh_settings');
     const cap = await capReached(user.id, settings);
@@ -275,42 +313,44 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
   // ---------- one cycle for one user ----------
   // Returns { ran, checks, offers, skipped, errors } (ran=false when nothing was done).
   async function cycle(user) {
-    const { settings } = await loadSettings(store, user.id);
+    const settings = await settingsFor(user.id);
     const st0 = (await getState(store, user.id)) || {};
     tr.mark('settings_state');
-    if (settings.mode !== 'live') return { ran: false };
+    if (settings.mode !== 'live') return { ran: false, settings };
+    if (st0.pendingChats) { // older versions kept the waiting chats inside this row: move the young ones, drop the rest
+      const m = await migratePending(store, user.id, st0, now());
+      st0.pendingChats = null;
+      if (m.moved || m.dropped) await log(user.id, { kind: 'info', chat: true, text: `Waiting chats cleaned up: ${m.moved} kept, ${m.dropped} older than 1 hour dropped.` });
+    }
     const why = await stopReason(user, settings);
     tr.mark('stop_checks');
-    if (why) { await halt(user, why); return { ran: false }; }
-    if (st0.backoffUntil && now() < st0.backoffUntil) return { ran: false };
+    if (why) { await halt(user, why); return { ran: false, settings }; }
+    if ((st0.backoffUntil && now() < st0.backoffUntil) || (holds.get(user.id) || 0) > now()) return { ran: false, settings };
 
     const client = clientFor(user.id);
-    await patchState(store, user.id, { lastCheckAt: now() });
+    if (now() - (lastCheckWrite.get(user.id) || -Infinity) >= LAST_CHECK_EVERY_MS) { lastCheckWrite.set(user.id, now()); await patchState(store, user.id, { lastCheckAt: now() }); }
     tr.mark('last_check_saved');
-    const sum = { ran: true, checks: 1, offers: 0, skipped: 0, errors: 0 };
+    const sum = { ran: true, checks: 1, offers: 0, skipped: 0, errors: 0, settings };
     try {
       const token = await tokenFor(user.id, client);
       tr.mark('token');
       const list = await client.listReceivedRequests(token, {});
       const items = Array.isArray(list) ? list : list?.results || list?.items || [];
       tr.mark('list');
+      if (!keysKept && items[0]) { keysKept = true; tr.keep('listItemFields', Object.keys(items[0])); } // names only, never values
       const tList = tr.now();
       let seen = Array.isArray(st0.seen) ? st0.seen : null;
       if (st0.needBaseline || seen === null) {
         seen = settings.processExistingOnStart ? [] : items.map((i) => i.id);
-        await patchState(store, user.id, { seen, needBaseline: false });
+        await patchState(store, user.id, { seen: seen.slice(-SEEN_KEEP), needBaseline: false });
         await log(user.id, { kind: 'info', text: `Baseline: ${items.length} existing request(s) ${settings.processExistingOnStart ? 'will be processed' : 'marked as seen'}` });
         if (!settings.processExistingOnStart) return sum;
       }
-      await checkPending(user, client, token);
-      tr.mark('pending_checked');
       const todo = items.filter((i) => !seen.includes(i.id)).reverse(); // oldest first
       tr.note({ listed: items.length, fresh: todo.length });
       let first = true;
       for (const item of todo) {
-        const cur = await getState(store, user.id);
-        tr.mark('item_state');
-        if (cur?.backoffUntil && now() < cur.backoffUntil) break;
+        if ((holds.get(user.id) || 0) > now()) break;
         if (!first) await sleep(detailGapMs);
         tr.mark('item_gap');
         first = false;
@@ -326,6 +366,8 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
         if (r === 'retry') { seen = seen.filter((x) => x !== item.id); await patchState(store, user.id, { seen: seen.slice(-SEEN_KEEP) }); break; }
         if (r === 'offer') sum.offers += 1; else if (r === 'skipped') sum.skipped += 1; else if (r === 'error') sum.errors += 1;
       }
+      await checkPending(user, client, token); // new requests first, then the waiting chats
+      tr.mark('pending_checked');
     } catch (e) {
       sum.errors += 1;
       if (e instanceof EldoradoError && (e.kind === 'rate_limit' || e.kind === 'forbidden')) await backoff(user.id, `Eldorado limited the request list (${e.status})`);
@@ -341,21 +383,40 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
     return sum;
   }
 
-  // One "run" row per Live session for the Activity page: counters are added up here, the row closes when the bot goes Off.
+  // One "run" row per Live session for the Activity page. The counters are kept here and written at most every 30 s
+  // (at once when something happened: an offer, a skip or an error), and when the bot goes Off.
+  const zero = () => ({ checks: 0, offers: 0, skipped: 0, errors: 0 });
+  const flushRun = async (r) => {
+    r.lastWrite = now();
+    await store.update('botRuns', { id: r.id }, { checks: r.base.checks + r.acc.checks, offers: r.base.offers + r.acc.offers, skipped: r.base.skipped + r.acc.skipped, errors: r.base.errors + r.acc.errors, end: now() });
+  };
   async function recordRun(user, sum, isLive) {
-    const st = (await getState(store, user.id)) || {};
+    let r = runs.get(user.id);
     if (isLive && sum.ran) {
-      if (!st.runId) {
-        const row = await appendRun(store, user.id, { start: now(), end: null, mode: 'live', checks: 0, offers: 0, skipped: 0, errors: 0 });
-        if (row) { await patchState(store, user.id, { runId: row.id }); st.runId = row.id; }
+      if (!r) {
+        const st = (await getState(store, user.id)) || {};
+        if (st.runId) {
+          const row = await store.findOne('botRuns', { id: st.runId });
+          if (row) r = { id: row.id, base: { checks: row.checks || 0, offers: row.offers || 0, skipped: row.skipped || 0, errors: row.errors || 0 }, acc: zero(), lastWrite: 0 };
+        }
+        if (!r) {
+          const row = await appendRun(store, user.id, { start: now(), end: null, mode: 'live', checks: 0, offers: 0, skipped: 0, errors: 0 });
+          if (!row) return;
+          await patchState(store, user.id, { runId: row.id });
+          r = { id: row.id, base: zero(), acc: zero(), lastWrite: 0 };
+        }
+        runs.set(user.id, r);
       }
-      const run = st.runId ? await store.findOne('botRuns', { id: st.runId }) : null;
-      if (run) await store.update('botRuns', { id: run.id }, { checks: (run.checks || 0) + sum.checks, offers: (run.offers || 0) + sum.offers, skipped: (run.skipped || 0) + sum.skipped, errors: (run.errors || 0) + sum.errors, end: now() });
-    } else if (!isLive && st.runId) {
-      await store.update('botRuns', { id: st.runId }, { end: now() });
+      r.acc.checks += sum.checks; r.acc.offers += sum.offers; r.acc.skipped += sum.skipped; r.acc.errors += sum.errors;
+      if (sum.offers || sum.skipped || sum.errors || now() - r.lastWrite >= RUN_WRITE_EVERY_MS) await flushRun(r);
+    } else if (!isLive) {
+      const runId = r?.id || (await getState(store, user.id))?.runId;
+      if (!runId) return;
+      if (r) await flushRun(r); else await store.update('botRuns', { id: runId }, { end: now() });
+      runs.delete(user.id);
       await patchState(store, user.id, { runId: null });
     }
   }
 
-  return { cycle, recordRun, idle: () => Promise.all([...inflight]), tokens };
+  return { cycle, recordRun, userFor, settingsFor, idle: () => Promise.all([...inflight]), tokens };
 }

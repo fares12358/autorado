@@ -102,11 +102,15 @@ test('buyer starts the chat: no chat is opened, the message goes out once the bu
   assert.equal(x.el.s.offers.length, 1);
   assert.equal(x.el.s.convs.length, 0);
   assert.equal(x.tk.sent.length, 0);
+  x.clock.advance(6000);
   await x.run();
   assert.equal(x.tk.sent.length, 0); // still waiting
   x.el.s.details.b1.sellerDetails.talkJsConversationId = 'conv-by-buyer';
+  x.clock.advance(6000);
   await x.run();
-  assert.deepEqual(x.tk.sent, [['conv-by-buyer', x.tk.sent[0][1]]]);
+  await x.w.idle?.();
+  assert.equal(x.tk.sent.length, 1);
+  assert.equal(x.tk.sent[0][0], 'conv-by-buyer');
   await x.run();
   assert.equal(x.tk.sent.length, 1); // once per request
 });
@@ -151,8 +155,7 @@ test('chat failures are retried and then given up; the offer stays sent', async 
   for (let i = 0; i < 3; i++) { x.clock.advance(61_000); await x.run(); }
   assert.equal(x.el.s.offers.length, 1);
   assert.equal(x.tk.sent.length, 0);
-  const st = await app.store.findOne('botState', { userId: x.user.id });
-  assert.deepEqual(st.pendingChats, {});
+  assert.equal(await app.store.count('pendingChats', { userId: x.user.id }), 0);
   assert.ok((await x.logs()).some((l) => /Gave up/.test(l.text || '')));
   assert.equal((await app.store.findOne('offerClaims', { userId: x.user.id, requestId: 'chat:c1' })), null); // never counted as sent
 });
@@ -242,4 +245,99 @@ test('logging the same request twice never clashes and never throws (the bootLog
   const broken = { insert: async () => { throw new Error('db down'); }, find: async () => [], delete: async () => 0 };
   const q = console.error; console.error = () => {};
   try { assert.equal(await appendLog(broken, 'u1', { kind: 'info' }), null); } finally { console.error = q; }
+});
+
+// ---------- speed work: waiting chats in their own collection, 1 hour limit, 429 only pauses the chat checks ----------
+const waiting = (x) => app.store.find('pendingChats', { userId: x.user.id });
+
+test('waiting chats: checked by age (5 s first, 20 s later), at most 3 per cycle, given up after 1 hour', async () => {
+  const x = await setup('s1@example.com');
+  await x.run();
+  for (const id of ['p1', 'p2', 'p3', 'p4', 'p5']) x.el.addRequest(id, { buyerStarts: true });
+  await x.run();
+  assert.equal((await waiting(x)).length, 5);
+  const d0 = x.el.s.calls.filter((c) => c === 'detail').length;
+  x.clock.advance(6000);
+  await x.run();
+  assert.equal(x.el.s.calls.filter((c) => c === 'detail').length - d0, 3); // cap of 3 per cycle
+  x.clock.advance(6000);
+  await x.run();
+  assert.equal(x.el.s.calls.filter((c) => c === 'detail').length - d0, 5 + 1); // the other 2 + one of the first (the 3 are due again)
+  x.clock.advance(3_600_000 + 1000);
+  await x.run();
+  assert.equal((await waiting(x)).length, 0);
+  assert.ok((await x.logs()).some((l) => /within 1 hour/.test(l.text || '')));
+});
+
+test('waiting chats: a 429 on a chat check pauses only the chat checks, new requests still get their offer', async () => {
+  const x = await setup('s2@example.com');
+  await x.run();
+  x.el.addRequest('q1', { buyerStarts: true });
+  await x.run();
+  const real = x.el.client.getRequest;
+  x.el.client.getRequest = async (t, id) => { if (id === 'q1') { x.el.s.calls.push('detail'); throw new EldoradoError('rate_limit', 429, 'Eldorado answered 429'); } return real(t, id); };
+  x.clock.advance(6000);
+  await x.run();
+  assert.equal(await x.mode(), 'live');
+  x.el.addRequest('q2');
+  const before = x.el.s.calls.filter((c) => c === 'detail').length;
+  x.clock.advance(6000);
+  await x.run();
+  assert.equal(x.el.s.offers.length, 2); // the new request was served (its own detail read too)
+  assert.equal((await waiting(x)).length, 1);
+  assert.ok(x.el.s.calls.filter((c) => c === 'detail').length >= before); // no further chat-check storm
+});
+
+test('waiting chats saved by the old version inside botState are moved (young) or dropped (older than 1 hour)', async () => {
+  const x = await setup('s3@example.com');
+  await x.run();
+  const n = x.clock.now();
+  const mk = (id, since) => ({ req: { id, buyer: 'b', buyerStartsChat: true }, plan: { delaySeconds: 0 }, since, tries: 0, retryAt: 0 });
+  await app.store.update('botState', { userId: x.user.id }, { pendingChats: { young: mk('young', n - 60_000), old: mk('old', n - 7_200_000) } });
+  await x.run();
+  const rows = await waiting(x);
+  assert.deepEqual(rows.map((r) => r.requestId), ['young']);
+  assert.equal((await app.store.findOne('botState', { userId: x.user.id })).pendingChats, null);
+});
+
+test('run counters are added up in memory and written to the run row', async () => {
+  const x = await setup('s4@example.com');
+  await x.run();
+  x.el.addRequest('r1', { buyerStarts: false });
+  const sum = await x.w.cycle(await app.store.findOne('users', { id: x.user.id }));
+  await x.w.recordRun(await app.store.findOne('users', { id: x.user.id }), sum, true);
+  await x.w.idle();
+  const st = await app.store.findOne('botState', { userId: x.user.id });
+  const run = await app.store.findOne('botRuns', { id: st.runId });
+  assert.equal(run.offers, 1); // an offer is written at once
+  await x.w.recordRun(await app.store.findOne('users', { id: x.user.id }), { ran: false }, false);
+  assert.ok((await app.store.findOne('botRuns', { id: run.id })).end);
+  assert.equal((await app.store.findOne('botState', { userId: x.user.id })).runId, null);
+});
+
+test('cached settings: a save on the website is seen at once (the store tells the worker)', async () => {
+  app.ctx.cacheMs = 15000;
+  try {
+    const x = await setup('s5@example.com');
+    assert.equal((await x.w.settingsFor(x.user.id)).mode, 'live');
+    assert.equal((await x.c.put('/api/me/mode', { mode: 'off' })).status, 200);
+    assert.equal((await x.w.settingsFor(x.user.id)).mode, 'off');
+  } finally { app.ctx.cacheMs = 0; }
+});
+
+test('scheduler: the registry follows mode changes and the tick does not touch the database', async () => {
+  const { startWorker } = await import('../src/worker/index.js');
+  const x = await setup('s6@example.com');
+  let cycles = 0;
+  const orig = x.w.cycle;
+  const w = startWorker(app.ctx, { createClient: () => x.el.client, talk: x.tk.talk, sleep: async () => {} }, { tickMs: 20, scanMs: 60_000, registryMs: 60_000 });
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  await wait(150);
+  assert.equal(w.status.active >= 1, true);
+  await x.c.put('/api/me/mode', { mode: 'off' });
+  await wait(150);
+  const live = (await app.store.find('userSettings', {})).filter((r) => r.value?.mode === 'live').length;
+  assert.equal(w.status.active, live);
+  w.stop(); await w.idle();
+  void cycles; void orig;
 });

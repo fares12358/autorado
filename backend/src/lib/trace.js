@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const SAMPLES = 1000; // values kept per number, for average / p95 / max
-const RING = { tick: 120, cycle: 300, request: 300, chat: 300, alert: 300 };
+const RING = { tick: 120, cycle: 300, request: 300, chat: 300, alert: 300, scan: 120 };
 const FLUSH_MS = 60_000;
 const FILE_MAX = 5 * 1024 * 1024;
 const BYTES_EVERY_MS = 30_000; // the size of a big read is measured at most this often (measuring costs CPU)
@@ -31,7 +31,7 @@ export const noopTrace = {
   enabled: false,
   now: () => 0,
   scope: (_kind, _meta, fn) => fn(),
-  mark() {}, note() {}, every() {},
+  mark() {}, note() {}, every() {}, keep() {}, eldoCall() {}, eldoLimit() {},
   wrapStore: (s) => s,
   start() {}, stop: async () => {},
   snapshot: () => ({ enabled: false }),
@@ -117,13 +117,34 @@ export function createTrace({ file = null, clock = Date.now } = {}) {
 
   const lines = (events) => events.map((e) => JSON.stringify(e)).join('\n');
 
+  // Eldorado calls per account (timestamps of the last 2 minutes) and every 429/403 with what this account and all accounts did just before.
+  const calls = []; // { t, u, e }
+  const limits = [];
+  const kept = {};
+  const keep = (k, v) => { kept[k] = v; };
+  const within = (ms, f) => { const t0 = clock() - ms; let n = 0; for (let i = calls.length - 1; i >= 0 && calls[i].t >= t0; i--) if (f(calls[i])) n++; return n; };
+  function eldoCall(u, e) {
+    const t = clock(); calls.push({ t, u, e });
+    const t0 = t - 120_000; while (calls.length && calls[0].t < t0) calls.shift();
+  }
+  function eldoLimit(u, e, status) {
+    const own = (w) => within(w, (c) => c.u === u), all = (w) => within(w, () => true), same = (w) => within(w, (c) => c.u === u && c.e === e);
+    limits.push({ at: clock(), user: u, endpoint: e, status, ownLast10s: own(10_000), ownLast30s: own(30_000), ownLast60s: own(60_000), allLast10s: all(10_000), allLast60s: all(60_000), sameEndpointLast60s: same(60_000) });
+    if (limits.length > 100) limits.shift();
+  }
+  function eldoSnapshot() {
+    const perEndpoint = {}, perUser = {};
+    for (const c of calls) if (c.t >= clock() - 60_000) { perEndpoint[c.e] = (perEndpoint[c.e] || 0) + 1; perUser[c.u] = (perUser[c.u] || 0) + 1; }
+    return { callsLast60s: within(60_000, () => true), perEndpoint: Object.entries(perEndpoint).map(([endpoint, n]) => ({ endpoint, n })).sort((a, b) => b.n - a.n), perUser: Object.entries(perUser).map(([user, n]) => ({ user, n })).sort((a, b) => b.n - a.n), limits: limits.slice().reverse() };
+  }
+
   function snapshot() {
     const all = {};
     for (const [k, v] of samples) all[k] = stats(v);
     const pick = (prefix) => Object.entries(all).filter(([k]) => k.startsWith(prefix)).map(([k, v]) => ({ key: k.slice(prefix.length), ...v })).sort((a, b) => (b.avg || 0) - (a.avg || 0));
     const sc = {};
     for (const kind of Object.keys(RING)) sc[kind] = { ms: all[`${kind}.ms`], reads: all[`${kind}.reads`], writes: all[`${kind}.writes`], dbMs: all[`${kind}.dbMs`], gap: all[`${kind}.gap`] };
-    const steps = Object.entries(all).filter(([k]) => /^(tick|cycle|request|chat|alert):/.test(k)).map(([k, v]) => ({ key: k, ...v }));
+    const steps = Object.entries(all).filter(([k]) => /^(tick|cycle|request|chat|alert|scan):/.test(k)).map(([k, v]) => ({ key: k, ...v }));
     return {
       enabled: true, since, uptimeS: Math.round((clock() - since) / 1000),
       eventLoop: loop ? { meanMs: r1(loop.mean / 1e6), p95Ms: r1(loop.percentile(95) / 1e6), maxMs: r1(loop.max / 1e6) } : null,
@@ -131,6 +152,7 @@ export function createTrace({ file = null, clock = Date.now } = {}) {
       scopes: sc, steps,
       db: pick('db:').map((d) => ({ ...d, rows: all[`rows:${d.key}`] || null, kb: all[`kb:${d.key}`] || null })),
       recent: { requests: rings.request.slice(-50).reverse(), chats: rings.chat.slice(-30).reverse(), alerts: rings.alert.slice(-30).reverse(), cycles: rings.cycle.slice(-15).reverse(), ticks: rings.tick.slice(-15).reverse() },
+      eldorado: eldoSnapshot(), kept,
       file: file || null,
     };
   }
@@ -161,5 +183,5 @@ export function createTrace({ file = null, clock = Date.now } = {}) {
   }
   async function stop() { for (const t of timers) clearInterval(t); timers = []; loop?.disable(); await flush(); }
 
-  return { enabled: true, now: () => performance.now(), scope, mark, note, every, wrapStore, start, stop, snapshot, text };
+  return { enabled: true, now: () => performance.now(), scope, mark, note, every, keep, eldoCall, eldoLimit, wrapStore, start, stop, snapshot, text };
 }
