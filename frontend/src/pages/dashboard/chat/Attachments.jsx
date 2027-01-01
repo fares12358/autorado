@@ -28,9 +28,8 @@ function ImageAttachment({ a }) {
   return (
     <>
       <button onClick={() => setOpen(true)} aria-label={`Open picture ${a.filename}`} className="block cursor-zoom-in overflow-hidden rounded-xl bg-black/10">
-        <img src={a.url} alt={a.filename} loading="lazy" onError={() => setBad(true)} style={ratio} className="max-h-72 w-full max-w-[320px] object-cover" />
+        <img src={a.url} alt={a.filename} loading="lazy" onError={() => setBad(true)} style={ratio} className="max-h-[30rem] w-full object-cover" />
       </button>
-      <p className="mt-1 truncate text-xs opacity-70">{a.filename} · {fileSize(a.size)}</p>
       {open && <Lightbox a={a} onClose={() => setOpen(false)} />}
     </>
   );

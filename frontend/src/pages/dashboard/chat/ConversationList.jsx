@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
 import { FiSearch } from 'react-icons/fi';
 import { Avatar } from './Avatar.jsx';
-import { listTime } from './chatUtils.js';
+import { KIND_FILTERS, kindOf, listTime } from './chatUtils.js';
 
-const FILTERS = [['all', 'All'], ['unread', 'Unread']];
 
 export function ConversationList({ items, activeId, onPick, canLoadMore, onLoadMore }) {
   const [q, setQ] = useState('');
-  const [f, setF] = useState('all');
-  const shown = useMemo(() => items.filter((c) => (f === 'all' || c.isUnread) && `${c.buyer} ${c.subject} ${c.lastMessage?.plaintext || ''}`.toLowerCase().includes(q.trim().toLowerCase())), [items, q, f]);
+  const [kind, setKind] = useState('all');
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const shown = useMemo(() => items.filter((c) => (!unreadOnly || c.isUnread) && (kind === 'all' || kindOf(c) === kind) && `${c.buyer} ${c.subject} ${c.lastMessage?.plaintext || ''}`.toLowerCase().includes(q.trim().toLowerCase())), [items, q, kind, unreadOnly]);
   const unread = items.filter((c) => c.isUnread).length;
 
   return (
@@ -19,16 +19,15 @@ export function ConversationList({ items, activeId, onPick, canLoadMore, onLoadM
           <FiSearch className="text-mut" aria-hidden />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, service or message" aria-label="Search chats" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-mut" />
         </label>
-        <div className="flex gap-2">
-          {FILTERS.map(([k, label]) => (
-            <button key={k} onClick={() => setF(k)} className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition ${f === k ? 'bg-acc text-ink' : 'bg-card2 text-mut hover:text-tx'}`}>
-              {label}{k === 'unread' && unread > 0 ? ` (${unread})` : ''}
-            </button>
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Chat type">
+          {KIND_FILTERS.map(([k, label]) => (
+            <button key={k} role="tab" aria-selected={kind === k} onClick={() => setKind(k)} className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition ${kind === k ? 'bg-acc text-ink' : 'bg-card2 text-mut hover:text-tx'}`}>{label}</button>
           ))}
+          <button aria-pressed={unreadOnly} onClick={() => setUnreadOnly((u) => !u)} className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition ${unreadOnly ? 'border-acc bg-soft text-tx' : 'border-line text-mut hover:text-tx'}`}>Unread{unread > 0 ? ` (${unread})` : ''}</button>
         </div>
       </div>
 
-      <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain" role="listbox" aria-label="Conversations">
+      <ul className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain" role="listbox" aria-label="Conversations">
         {shown.map((c) => {
           const active = c.id === activeId;
           return (

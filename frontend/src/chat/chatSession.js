@@ -9,27 +9,32 @@ const REFRESH_BEFORE_MS = 10 * 60_000; // ask for a new token 10 minutes before 
 const NAME_KEYS = [/buyer.*name/i, /buyer.*user/i, /counterpart.*name/i, /^buyer$/i];
 const customName = (custom = {}) => { for (const re of NAME_KEYS) { const k = Object.keys(custom).find((x) => re.test(x)); if (k && custom[k]) return custom[k]; } return null; };
 
-// Text for a message: the plain text, else a short word for what it carries (picture, file).
-export function textOfMessage(m) {
-  if (m.plaintext) return m.plaintext;
-  const kinds = (m.content || []).map((b) => b.type);
-  if (kinds.includes('file')) {
-    const f = m.content.find((b) => b.type === 'file');
-    return /image/i.test(f.subtype || f.mimeType || '') || /\.(png|jpe?g|gif|webp)$/i.test(f.url || f.filename || '') ? 'Picture' : 'File';
-  }
-  return kinds.includes('location') ? 'Location' : 'Message';
-}
+// TalkJS sets the plain text of a picture message to a label like "📷 image.png" (or just the file name): that is not text somebody typed.
+const bare = (t) => String(t || '').replace(/^[^\p{L}\p{N}]+/u, '').trim().toLowerCase();
+const isLabel = (plaintext, attachments) => !plaintext || attachments.some((a) => bare(plaintext) === bare(a.filename)) || /^📷|^🖼/u.test(plaintext.trim());
 
 // Pictures and files of a message (TalkJS "file" blocks). subtype "image" = picture.
 export const attachmentsOf = (m) => (m.content || []).filter((b) => b.type === 'file' && b.url).map((b) => ({
   kind: b.subtype === 'image' ? 'image' : 'file', url: b.url, filename: b.filename || 'file', size: b.size || 0, width: b.width, height: b.height,
 }));
 
+// Short text for a message in lists and quotes: what was typed, else "Photo" / "File".
+export function previewOf(m, attachments = attachmentsOf(m)) {
+  if (attachments.length && isLabel(m.plaintext, attachments)) return attachments[0].kind === 'image' ? 'Photo' : 'File';
+  if (m.plaintext) return m.plaintext;
+  return (m.content || []).some((b) => b.type === 'location') ? 'Location' : 'Message';
+}
+export const textOfMessage = (m) => previewOf(m);
+
 export function mapMessage(m, meId) {
   const attachments = attachmentsOf(m);
-  // For a picture TalkJS sets the plain text to the file name: show the text only when the person wrote something else.
-  const typed = m.plaintext && !attachments.some((a) => a.filename === m.plaintext.trim()) ? m.plaintext : '';
-  return { id: m.id, type: m.type, sender: m.sender ? (m.sender.id === meId ? 'me' : m.sender.id) : null, senderName: m.sender?.name || null, createdAt: m.createdAt, plaintext: textOfMessage(m), text: attachments.length ? typed : m.plaintext, attachments };
+  const ref = m.referencedMessage;
+  return {
+    id: m.id, type: m.type, sender: m.sender ? (m.sender.id === meId ? 'me' : m.sender.id) : null, senderName: m.sender?.name || null, createdAt: m.createdAt,
+    plaintext: previewOf(m, attachments), text: attachments.length && isLabel(m.plaintext, attachments) ? '' : m.plaintext || '', attachments,
+    reactions: (m.reactions || []).map((r) => ({ emoji: r.emoji, count: r.count, mine: r.currentUserReacted })),
+    reply: ref ? { id: ref.id, name: ref.sender?.id === meId ? 'You' : ref.sender?.name || '', text: previewOf(ref) } : null,
+  };
 }
 
 export function mapConversation(c, meId, names, photos = new Map()) {
@@ -99,12 +104,14 @@ export async function openChat(talk, { onConversations, onStatus }) {
   return {
     meId,
     // Sends a text message in a conversation the seller may write in. Rejects with the TalkJS error (for example UNAUTHORIZED_TO_WRITE).
-    async sendText(id, text) { await session.conversation(id).send({ text }); },
+    async sendText(id, text, replyTo) { await session.conversation(id).send({ text, ...(replyTo ? { referencedMessage: replyTo } : {}) }); },
+    // Adds or removes MY reaction on a message. The new state arrives through the message subscription.
+    async react(id, messageId, emoji, on) { const ref = session.conversation(id).message(messageId).reactions(emoji); await (on ? ref.add() : ref.remove()); },
     // Uploads a picture to TalkJS, then sends it as a file message (the same two steps the boost bot uses for its chat picture).
-    async sendImage(id, file) {
+    async sendImage(id, file, replyTo) {
       const dims = await imageSize(file);
       const fileToken = await session.uploadImage(file, { filename: file.name || 'picture.png', ...dims });
-      await session.conversation(id).send({ content: [{ type: 'file', fileToken }] });
+      await session.conversation(id).send({ content: [{ type: 'file', fileToken }], ...(replyTo ? { referencedMessage: replyTo } : {}) });
     },
     loadMoreConversations: () => listSub.loadMore(20),
     // Subscribes to one conversation's messages (read only). onMessages(list, loadedAll).

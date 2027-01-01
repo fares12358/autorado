@@ -54,8 +54,9 @@ export function ChatProvider({ children }) {
 
   const value = useMemo(() => ({
     status, error, items, loadedAll, activeId, thread, start, retry, pick, loadOlder,
-    sendText: (id, text) => handle.current.sendText(id, text),
-    sendImage: (id, file) => handle.current.sendImage(id, file),
+    sendText: (id, text, replyTo) => handle.current.sendText(id, text, replyTo),
+    react: (id, messageId, emoji, on) => handle.current.react(id, messageId, emoji, on),
+    sendImage: (id, file, replyTo) => handle.current.sendImage(id, file, replyTo),
     loadMoreChats: () => handle.current?.loadMoreConversations(),
   }), [status, error, items, loadedAll, activeId, thread, start, retry, pick, loadOlder]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
