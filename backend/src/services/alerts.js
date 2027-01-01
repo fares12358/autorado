@@ -3,6 +3,7 @@
 import { bad } from '../lib/http.js';
 import { decryptJson, encryptJson } from '../lib/secrets.js';
 import { CHAT_ID, formatOffer, maskWebhook, offerPayload, parseWebhook, testText } from '../lib/notify.js';
+import { noopTrace } from '../lib/trace.js';
 
 async function row(store, userId) { return store.findOne('alerts', { userId }); }
 async function put(store, userId, patch) {
@@ -56,11 +57,15 @@ export async function testDiscord(ctx, user) {
 }
 
 // For the worker (phase 4): tell every saved target about a sent offer. Never throws.
-export async function notifyOffer(ctx, userId, offer) {
-  const r = await row(ctx.store, userId);
-  if (!r) return;
-  if (r.telegramChatId) await ctx.notifier.telegram(r.telegramChatId, formatOffer(offer));
-  if (r.discordEnc) await ctx.notifier.discord(decryptJson(ctx.ring, r.discordEnc).url, offerPayload(offer));
+export function notifyOffer(ctx, userId, offer) {
+  const tr = ctx.trace || noopTrace; // timing only
+  return tr.scope('alert', {}, async () => {
+    const r = await row(ctx.store, userId);
+    tr.mark('row');
+    if (!r) return;
+    if (r.telegramChatId) { const res = await ctx.notifier.telegram(r.telegramChatId, formatOffer(offer)); tr.mark('telegram', { ok: !!res?.ok }); }
+    if (r.discordEnc) { const res = await ctx.notifier.discord(decryptJson(ctx.ring, r.discordEnc).url, offerPayload(offer)); tr.mark('discord', { ok: !!res?.ok }); }
+  });
 }
 
 // A plain text note (for example "your bot was switched Off"). Never throws.
