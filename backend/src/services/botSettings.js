@@ -9,16 +9,24 @@ import { assertCanGoLive, assertGameAllowed, gameAllowed } from './permissions.j
 const MODES = ['off', 'live'];
 const MAX_BYTES = 600_000;
 
+// The chat now starts at once (waiting time 0 is the default; the extension's old default was 3 s). A row saved before this change and still
+// holding exactly the old default 3 is moved to 0 once (chatDelayV2 marks that it was looked at); any other value the person chose is kept.
 export async function loadSettings(store, userId) {
   const row = await store.findOne('userSettings', { userId });
-  return { settings: R.mergeSettings(row && row.value), updatedAt: row ? row.updatedAt : null };
+  const settings = R.mergeSettings(row && row.value);
+  if (!row) settings.chatDelaySeconds = 0;
+  else if (!row.chatDelayV2) {
+    if (row.value?.chatDelaySeconds === undefined || row.value.chatDelaySeconds === 3) settings.chatDelaySeconds = 0;
+    await store.update('userSettings', { id: row.id }, { value: { ...row.value, chatDelaySeconds: settings.chatDelaySeconds }, chatDelayV2: true });
+  }
+  return { settings, updatedAt: row ? row.updatedAt : null };
 }
 
 async function write(store, userId, value) {
   const row = await store.findOne('userSettings', { userId });
   const updatedAt = new Date();
   if (row) await store.update('userSettings', { id: row.id }, { value, updatedAt });
-  else await store.insert('userSettings', { userId, value, updatedAt });
+  else await store.insert('userSettings', { userId, value, updatedAt, chatDelayV2: true });
   return { settings: value, updatedAt };
 }
 
