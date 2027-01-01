@@ -5,7 +5,7 @@ import { api, errorCode } from '../../api/client.js';
 import toast from 'react-hot-toast';
 import { messageFor } from '../../lib/messages.js';
 import { NavLink, Outlet } from 'react-router-dom';
-import { FiActivity, FiBell, FiGrid, FiHome, FiKey, FiLogOut, FiMenu, FiMessageSquare, FiPlay, FiDownload, FiTag, FiTrendingUp, FiAward, FiUser, FiX, FiRefreshCw } from 'react-icons/fi';
+import { FiActivity, FiBell, FiGrid, FiHome, FiKey, FiLogOut, FiMenu, FiMessageCircle, FiMessageSquare, FiPlay, FiDownload, FiTag, FiTrendingUp, FiAward, FiUser, FiX, FiRefreshCw } from 'react-icons/fi';
 import { Logo, Badge, Button, Modal, Seg } from '../ui/index.js';
 import { userAuth } from '../../auth/makeAuth.jsx';
 import { useBot } from '../../settings/SettingsContext.jsx';
@@ -42,6 +42,7 @@ export function BotShell() {
 
   const groups = [
     { items: [{ to: '/dashboard', label: 'Home', icon: FiHome, end: true }] },
+    { items: [{ to: '/dashboard/chat', label: 'Chat', icon: FiMessageCircle }] },
     { title: 'Boost', items: [
       { to: '/dashboard/boost', label: 'Boost bot', icon: FiPlay },
       { to: '/dashboard/games', label: 'Boost games', icon: FiGrid, badge: needPrices },

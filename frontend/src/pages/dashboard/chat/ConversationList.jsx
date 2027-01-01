@@ -1,0 +1,57 @@
+import { useMemo, useState } from 'react';
+import { FiSearch } from 'react-icons/fi';
+import { Avatar } from './Avatar.jsx';
+import { listTime } from './chatUtils.js';
+
+const FILTERS = [['all', 'All'], ['unread', 'Unread']];
+
+export function ConversationList({ items, activeId, onPick }) {
+  const [q, setQ] = useState('');
+  const [f, setF] = useState('all');
+  const shown = useMemo(() => items.filter((c) => (f === 'all' || c.isUnread) && `${c.buyer} ${c.subject} ${c.lastMessage?.plaintext || ''}`.toLowerCase().includes(q.trim().toLowerCase())), [items, q, f]);
+  const unread = items.filter((c) => c.isUnread).length;
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="grid gap-3 border-b border-line p-3">
+        <div className="flex items-center justify-between"><h2 className="text-lg">Chats</h2><span className="text-xs text-mut">{items.length} conversations</span></div>
+        <label className="flex items-center gap-2 rounded-xl border border-line bg-card2 px-3 py-2 focus-within:border-acc-t">
+          <FiSearch className="text-mut" aria-hidden />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, service or message" aria-label="Search chats" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-mut" />
+        </label>
+        <div className="flex gap-2">
+          {FILTERS.map(([k, label]) => (
+            <button key={k} onClick={() => setF(k)} className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition ${f === k ? 'bg-acc text-ink' : 'bg-card2 text-mut hover:text-tx'}`}>
+              {label}{k === 'unread' && unread > 0 ? ` (${unread})` : ''}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain" role="listbox" aria-label="Conversations">
+        {shown.map((c) => {
+          const active = c.id === activeId;
+          return (
+            <li key={c.id} role="option" aria-selected={active}>
+              <button onClick={() => onPick(c.id)} className={`flex w-full cursor-pointer items-center gap-3 border-s-4 px-3 py-3 text-start transition ${active ? 'border-acc bg-soft' : 'border-transparent hover:bg-hover'}`}>
+                <Avatar name={c.buyer} src={c.photoUrl} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className={`truncate ${c.isUnread ? 'font-bold' : 'font-semibold'}`}>{c.buyer}</span>
+                    <span className={`shrink-0 text-xs ${c.isUnread ? 'font-semibold text-tx' : 'text-mut'}`}>{listTime(c.lastMessageAt)}</span>
+                  </span>
+                  <span className="block truncate text-xs text-mut">{c.subject}</span>
+                  <span className="mt-0.5 flex items-center justify-between gap-2">
+                    <span className={`truncate text-sm ${c.isUnread ? 'text-tx' : 'text-mut'}`}>{c.lastMessage?.sender === 'me' && <span className="text-mut">You: </span>}{c.lastMessage?.plaintext}</span>
+                    {c.unreadMessageCount > 0 && <span className="grid min-w-5 shrink-0 place-items-center rounded-full bg-acc px-1.5 text-xs font-bold leading-5 text-ink" aria-label={`${c.unreadMessageCount} unread`}>{c.unreadMessageCount}</span>}
+                  </span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+        {shown.length === 0 && <li className="p-8 text-center text-sm text-mut">No chats match.</li>}
+      </ul>
+    </div>
+  );
+}

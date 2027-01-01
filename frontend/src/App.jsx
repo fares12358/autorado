@@ -12,6 +12,7 @@ import UserLimits from './pages/dashboard/Limits.jsx';
 import BoostBot from './pages/dashboard/BoostBot.jsx';
 import BoostGames from './pages/dashboard/BoostGames.jsx';
 import AddGame from './pages/dashboard/AddGame.jsx';
+import Chat from './pages/dashboard/chat/ChatPage.jsx';
 import Messages from './pages/dashboard/Messages.jsx';
 import ServicePage from './pages/dashboard/ServicePage.jsx';
 import Activity from './pages/dashboard/Activity.jsx';
@@ -49,6 +50,7 @@ function DashboardArea() {
           <Route path="importer" element={<Importer />} />
           <Route path="topups" element={<PricingPage kind="topups" view="list" />} />
           <Route path="topups/pricing" element={<PricingPage kind="topups" view="auto" />} />
+          <Route path="chat" element={<Chat />} />
           <Route path="messages" element={<Messages />} />
           <Route path="alerts" element={<Alerts />} />
           <Route path="activity" element={<Activity />} />
