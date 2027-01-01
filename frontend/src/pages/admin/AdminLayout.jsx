@@ -1,4 +1,4 @@
-import { FiActivity, FiCheckSquare, FiCpu, FiHome, FiList, FiClock, FiSettings, FiShield, FiUsers } from 'react-icons/fi';
+import { FiActivity, FiCheckSquare, FiCpu, FiHome, FiList, FiClock, FiRefreshCw, FiSettings, FiShield, FiUsers } from 'react-icons/fi';
 import { AppShell } from '../../components/layout/AppShell.jsx';
 import { adminAuth } from '../../auth/makeAuth.jsx';
 
@@ -11,6 +11,7 @@ const NAV = [
   { to: '/admin/defaults', label: 'New account defaults', icon: FiSettings, perm: 'settings.read' },
   { to: '/admin/activity', label: 'Activity log', icon: FiList, perm: 'users.read' },
   { to: '/admin/trace', label: 'Boost timing', icon: FiClock, perm: 'settings.read' },
+  { to: '/admin/updates', label: 'Updates', icon: FiRefreshCw },
   { to: '/admin/limits', label: 'Limits', icon: FiActivity, perm: 'limits.read' },
   { to: '/admin/team', label: 'Admins and roles', icon: FiShield, perm: 'admins.manage' },
 ];

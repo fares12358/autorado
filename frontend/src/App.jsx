@@ -28,6 +28,8 @@ import Bots from './pages/admin/Bots.jsx';
 import Team from './pages/admin/Team.jsx';
 import AdminActivity from './pages/admin/History.jsx';
 import Trace from './pages/admin/Trace.jsx';
+import Updates from './pages/Updates.jsx';
+import { UpdateGate } from './components/UpdateGate.jsx';
 
 function DashboardArea() {
   return (
@@ -37,6 +39,7 @@ function DashboardArea() {
         <Route element={<userAuth.Require><DashboardLayout /></userAuth.Require>}>
           <Route index element={<Home />} />
           <Route path="setup" element={<Setup />} />
+          <Route path="updates" element={<Updates />} />
           <Route path="boost" element={<BoostBot />} />
           <Route path="games" element={<BoostGames />} />
           <Route path="games/add" element={<AddGame />} />
@@ -76,6 +79,7 @@ function AdminArea() {
           <Route path="limits" element={<AdminLimits />} />
           <Route path="activity" element={<AdminActivity />} />
           <Route path="trace" element={<Trace />} />
+          <Route path="updates" element={<Updates />} />
           <Route path="team/*" element={<Team />} />
           <Route path="*" element={<Navigate to="/admin" replace />} />
         </Route>
@@ -86,11 +90,14 @@ function AdminArea() {
 
 export default function App() {
   return (
+    <>
+    <UpdateGate />
     <Routes>
       <Route path="/" element={<userAuth.Provider><Landing /></userAuth.Provider>} />
       <Route path="/dashboard/*" element={<DashboardArea />} />
       <Route path="/admin/*" element={<AdminArea />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </>
   );
 }

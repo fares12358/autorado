@@ -5,7 +5,7 @@ import { api, errorCode } from '../../api/client.js';
 import toast from 'react-hot-toast';
 import { messageFor } from '../../lib/messages.js';
 import { NavLink, Outlet } from 'react-router-dom';
-import { FiActivity, FiBell, FiGrid, FiHome, FiKey, FiLogOut, FiMenu, FiMessageSquare, FiPlay, FiDownload, FiTag, FiTrendingUp, FiAward, FiUser, FiX } from 'react-icons/fi';
+import { FiActivity, FiBell, FiGrid, FiHome, FiKey, FiLogOut, FiMenu, FiMessageSquare, FiPlay, FiDownload, FiTag, FiTrendingUp, FiAward, FiUser, FiX, FiRefreshCw } from 'react-icons/fi';
 import { Logo, Badge, Button, Modal, Seg } from '../ui/index.js';
 import { userAuth } from '../../auth/makeAuth.jsx';
 import { useBot } from '../../settings/SettingsContext.jsx';
@@ -58,6 +58,7 @@ export function BotShell() {
       { to: '/dashboard/alerts', label: 'Alerts', icon: FiBell },
       { to: '/dashboard/activity', label: 'Activity', icon: FiActivity },
       { to: '/dashboard/setup', label: 'Setup', icon: FiKey },
+      { to: '/dashboard/updates', label: 'Updates', icon: FiRefreshCw },
     ] },
   ];
   const link = ({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition ${isActive ? 'bg-acc text-ink font-semibold' : 'text-white/80 hover:bg-white/10'}`;
