@@ -20,27 +20,43 @@ export function textOfMessage(m) {
   return kinds.includes('location') ? 'Location' : 'Message';
 }
 
+// Pictures and files of a message (TalkJS "file" blocks). subtype "image" = picture.
+export const attachmentsOf = (m) => (m.content || []).filter((b) => b.type === 'file' && b.url).map((b) => ({
+  kind: b.subtype === 'image' ? 'image' : 'file', url: b.url, filename: b.filename || 'file', size: b.size || 0, width: b.width, height: b.height,
+}));
+
 export function mapMessage(m, meId) {
-  return { id: m.id, type: m.type, sender: m.sender ? (m.sender.id === meId ? 'me' : m.sender.id) : null, senderName: m.sender?.name || null, createdAt: m.createdAt, plaintext: textOfMessage(m) };
+  const attachments = attachmentsOf(m);
+  // For a picture TalkJS sets the plain text to the file name: show the text only when the person wrote something else.
+  const typed = m.plaintext && !attachments.some((a) => a.filename === m.plaintext.trim()) ? m.plaintext : '';
+  return { id: m.id, type: m.type, sender: m.sender ? (m.sender.id === meId ? 'me' : m.sender.id) : null, senderName: m.sender?.name || null, createdAt: m.createdAt, plaintext: textOfMessage(m), text: attachments.length ? typed : m.plaintext, attachments };
 }
 
-export function mapConversation(c, meId, names) {
+export function mapConversation(c, meId, names, photos = new Map()) {
   const last = c.lastMessage;
   const fromLast = last?.sender && last.sender.id !== meId ? last.sender.name : null;
   const buyer = names.get(c.id) || customName(c.custom) || fromLast || c.subject || 'Conversation';
   if (fromLast) names.set(c.id, fromLast);
+  if (last?.sender && last.sender.id !== meId && last.sender.photoUrl) photos.set(c.id, last.sender.photoUrl);
   return {
-    id: c.id, subject: c.subject || '', photoUrl: c.photoUrl, access: c.access, isUnread: c.isUnread, unreadMessageCount: c.unreadMessageCount,
+    id: c.id, subject: c.subject || '', photoUrl: photos.get(c.id) || c.photoUrl || null, access: c.access, isUnread: c.isUnread, unreadMessageCount: c.unreadMessageCount,
     buyer, lastMessageAt: last?.createdAt || c.joinedAt || c.createdAt, lastMessage: last ? mapMessage(last, meId) : null, custom: c.custom || {},
   };
 }
+
+const imageSize = (file) => new Promise((resolve) => {
+  const url = URL.createObjectURL(file); const img = new Image();
+  img.onload = () => { URL.revokeObjectURL(url); resolve({ width: img.naturalWidth, height: img.naturalHeight }); };
+  img.onerror = () => { URL.revokeObjectURL(url); resolve({}); };
+  img.src = url;
+});
 
 // Opens the session. Returns a handle with close(), openConversation(id, onMessages), and list loading. `talk` is the @talkjs/core module.
 export async function openChat(talk, { onConversations, onStatus }) {
   const { data: info } = await api.get('/api/me/chat/token');
   const session = talk.getTalkSession({ appId: info.appId, userId: info.userId });
   const meId = info.userId;
-  const names = new Map();
+  const names = new Map(); const photos = new Map(); // buyer name and profile picture per conversation
   let closed = false; let timer = null; let raw = []; let loadedAll = false;
 
   session.setToken(info.token);
@@ -64,13 +80,14 @@ export async function openChat(talk, { onConversations, onStatus }) {
     asked.add(id);
     const sub = session.conversation(id).subscribeParticipants((snap) => {
       if (snap === null) { sub.unsubscribe(); return; }
-      const other = snap.find((p) => p.user.id !== meId)?.user.name;
-      if (other) { names.set(id, other); push(); }
+      const other = snap.find((p) => p.user.id !== meId)?.user;
+      if (other?.photoUrl) photos.set(id, other.photoUrl);
+      if (other?.name) { names.set(id, other.name); push(); } else if (other?.photoUrl) push();
       sub.unsubscribe();
     });
   };
   const push = () => {
-    const list = raw.map((c) => mapConversation(c, meId, names));
+    const list = raw.map((c) => mapConversation(c, meId, names, photos));
     onConversations(list, loadedAll);
     raw.forEach((c) => { if (!names.has(c.id)) learnName(c.id); });
   };
@@ -83,6 +100,12 @@ export async function openChat(talk, { onConversations, onStatus }) {
     meId,
     // Sends a text message in a conversation the seller may write in. Rejects with the TalkJS error (for example UNAUTHORIZED_TO_WRITE).
     async sendText(id, text) { await session.conversation(id).send({ text }); },
+    // Uploads a picture to TalkJS, then sends it as a file message (the same two steps the boost bot uses for its chat picture).
+    async sendImage(id, file) {
+      const dims = await imageSize(file);
+      const fileToken = await session.uploadImage(file, { filename: file.name || 'picture.png', ...dims });
+      await session.conversation(id).send({ content: [{ type: 'file', fileToken }] });
+    },
     loadMoreConversations: () => listSub.loadMore(20),
     // Subscribes to one conversation's messages (read only). onMessages(list, loadedAll).
     openConversation(id, onMessages) {
@@ -91,8 +114,8 @@ export async function openChat(talk, { onConversations, onStatus }) {
         if (snap === null) return onMessages([], true);
         // TalkJS gives the newest message FIRST; the screen wants the oldest first and the newest at the bottom.
         const list = snap.slice().reverse().map((m) => mapMessage(m, meId));
-        const other = snap.find((m) => m.sender && m.sender.id !== meId)?.sender?.name;
-        if (other && names.get(id) !== other) { names.set(id, other); push(); }
+        const other = snap.find((m) => m.sender && m.sender.id !== meId)?.sender;
+        if (other && (names.get(id) !== other.name || (other.photoUrl && photos.get(id) !== other.photoUrl))) { names.set(id, other.name); if (other.photoUrl) photos.set(id, other.photoUrl); push(); }
         onMessages(list, all);
       });
       msgSub = sub;

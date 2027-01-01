@@ -40,7 +40,7 @@ export default function Chat() {
     body = (
       <div className="grid h-full grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(280px,360px)_minmax(0,1fr)]">
         <section className={`min-h-0 min-w-0 border-line bg-card md:border-e ${conv ? 'hidden md:block' : 'block'}`}><ConversationList items={items} activeId={activeId} onPick={chat.pick} canLoadMore={!chat.loadedAll} onLoadMore={chat.loadMoreChats} /></section>
-        <section className={`min-h-0 min-w-0 bg-card ${conv ? 'block' : 'hidden md:block'}`}><MessagePane conv={conv} onBack={() => chat.pick(null)} onLoadOlder={chat.loadOlder} onSend={(text) => chat.sendText(conv.id, text)} loadingOlder={thread.loadingOlder} /></section>
+        <section className={`min-h-0 min-w-0 bg-card ${conv ? 'block' : 'hidden md:block'}`}><MessagePane conv={conv} onBack={() => chat.pick(null)} onLoadOlder={chat.loadOlder} onSendText={(text) => chat.sendText(conv.id, text)} onSendImage={(file) => chat.sendImage(conv.id, file)} loadingOlder={thread.loadingOlder} /></section>
       </div>
     );
   }
