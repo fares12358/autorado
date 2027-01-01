@@ -84,6 +84,10 @@ test('chat pictures: real image bytes only, size limit, per user, served back wi
   assert.equal((await c.put('/api/me/chat-image/global', { data: Buffer.from('not an image at all').toString('base64') })).status, 400);
   assert.equal((await c.put('/api/me/chat-image/evil', { data: PNG.toString('base64') })).status, 400);
   assert.equal((await c.put('/api/me/chat-image/global', { data: Buffer.concat([PNG, Buffer.alloc(1_500_000)]).toString('base64') })).status, 400);
+  // the reported one, through the real route: upload, list, download, remove
+  assert.equal((await c.put('/api/me/chat-image/17%3Anetwins', { data: PNG.toString('base64') })).status, 200);
+  assert.deepEqual(Object.keys((await c.get('/api/me/chat-image')).body.images), ['17:netwins']);
+  assert.equal((await c.del('/api/me/chat-image/17%3Anetwins')).status, 200);
   const ok = await c.put('/api/me/chat-image/17:5', { data: PNG.toString('base64') });
   assert.equal(ok.body.mime, 'image/png');
   assert.deepEqual(Object.keys((await c.get('/api/me/chat-image')).body.images), ['17:5']);
@@ -130,4 +134,20 @@ test('Telegram webhook: needs the secret, answers /start with the chat id, ignor
   assert.equal(sent.length, 1);
   assert.equal((await fetch(off.base + '/api/telegram/webhook', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 404); // no secret configured
   await hook.close();
+});
+
+test('chat picture slot keys: every request type of every game (and the default Net Wins) is accepted, bad keys are not', async () => {
+  const { default: F } = await import('../core/src/forms.js');
+  const { default: R } = await import('../core/src/rules.js');
+  const { checkKey } = await import('../src/services/chatImages.js');
+  let n = 0;
+  const S0 = R.mergeSettings({});
+  for (const [gid, g] of Object.entries(S0.games)) for (const k of Object.keys(g.categories)) { checkKey(`${gid}:${k}`); n++; }
+  for (const [gid, g] of Object.entries(F.GAMES)) {
+    const S = R.mergeSettings({});
+    R.addGame(S, gid, g.name, Object.entries(g.categories).map(([id, c]) => ({ id, name: c.name })));
+    for (const k of Object.keys(S.games[gid].categories)) { checkKey(`${gid}:${k}`); n++; }
+  }
+  assert.ok(n > 40);
+  for (const bad of ['17:', ':5', '17:../x', '17:a b', 'x:5', '17:5:6', '1234567:5', '17:' + 'a'.repeat(40)]) assert.throws(() => checkKey(bad), undefined, bad);
 });

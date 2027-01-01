@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { bad } from '../lib/http.js';
 
 export const MAX_BYTES = 1_500_000;
-const KEY = /^(global|\d{1,6}:\d{1,6})$/;
+// "global" (main picture) or "<gameId>:<request type key>". The key is the type's id (digits) or, for Net Wins, the word the settings use (netwins).
+const KEY = /^(global|\d{1,6}:(\d{1,6}|[A-Za-z][A-Za-z0-9_-]{0,30}))$/;
 const kind = (b) => (b.length > 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? 'image/png'
   : b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? 'image/jpeg'
   : b.length > 12 && b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP' ? 'image/webp' : null);
