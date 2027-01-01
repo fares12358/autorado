@@ -57,7 +57,23 @@ export async function openChat(talk, { onConversations, onStatus }) {
   scheduleRefresh(info.expiresAt);
   const errSub = session.onError?.((e) => { if (!closed) onStatus?.('error', e?.message || 'The chat connection stopped.'); });
 
-  const push = () => onConversations(raw.map((c) => mapConversation(c, meId, names)), loadedAll);
+  // Conversations whose buyer we do not know yet (no subject, no message from the buyer): read the participants once, take the other person.
+  const asked = new Set();
+  const learnName = (id) => {
+    if (asked.has(id) || names.has(id)) return;
+    asked.add(id);
+    const sub = session.conversation(id).subscribeParticipants((snap) => {
+      if (snap === null) { sub.unsubscribe(); return; }
+      const other = snap.find((p) => p.user.id !== meId)?.user.name;
+      if (other) { names.set(id, other); push(); }
+      sub.unsubscribe();
+    });
+  };
+  const push = () => {
+    const list = raw.map((c) => mapConversation(c, meId, names));
+    onConversations(list, loadedAll);
+    raw.forEach((c) => { if (!names.has(c.id)) learnName(c.id); });
+  };
   const listSub = session.subscribeConversations((snap, all) => { raw = snap; loadedAll = all; push(); });
   listSub.terminated?.then((s) => { if (!closed && s?.type === 'error') onStatus?.('error', s.error?.message || 'The chat list stopped.'); });
   await listSub.connected;
@@ -65,13 +81,16 @@ export async function openChat(talk, { onConversations, onStatus }) {
   let msgSub = null;
   return {
     meId,
+    // Sends a text message in a conversation the seller may write in. Rejects with the TalkJS error (for example UNAUTHORIZED_TO_WRITE).
+    async sendText(id, text) { await session.conversation(id).send({ text }); },
     loadMoreConversations: () => listSub.loadMore(20),
     // Subscribes to one conversation's messages (read only). onMessages(list, loadedAll).
     openConversation(id, onMessages) {
       try { msgSub?.unsubscribe(); } catch { /* ignore */ }
       const sub = session.conversation(id).subscribeMessages((snap, all) => {
         if (snap === null) return onMessages([], true);
-        const list = snap.map((m) => mapMessage(m, meId));
+        // TalkJS gives the newest message FIRST; the screen wants the oldest first and the newest at the bottom.
+        const list = snap.slice().reverse().map((m) => mapMessage(m, meId));
         const other = snap.find((m) => m.sender && m.sender.id !== meId)?.sender?.name;
         if (other && names.get(id) !== other) { names.set(id, other); push(); }
         onMessages(list, all);
