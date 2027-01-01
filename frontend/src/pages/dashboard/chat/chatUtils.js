@@ -39,3 +39,5 @@ export const initials = (name = '') => name.replace(/[^A-Za-z0-9 _]/g, '').split
 // Steady colour per name for avatars without a picture.
 const HUES = ['#f5b63a', '#0a0a0a', '#15803d', '#1d4ed8', '#9333ea', '#b3261e', '#0e7490'];
 export const avatarColor = (name = '') => HUES[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % HUES.length];
+
+export const fileSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
