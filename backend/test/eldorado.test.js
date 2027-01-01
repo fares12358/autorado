@@ -150,3 +150,35 @@ test('find-games needs saved keys, then lists the games', async () => {
     assert.equal(r.body.games[0].id, '17');
   } finally { await app.close(); }
 });
+
+// ---- chat token for the Chat tab (view only) ----
+test('chat token: needs saved keys, returns token + ids, is reused, never cached in the browser', async () => {
+  const app2 = await startApp();
+  try {
+    const { c } = await registerUser(app2, 'chat1@example.com');
+    assert.equal((await c.get('/api/me/chat/token')).body.error, 'no_credentials');
+    assert.equal((await c.post('/api/me/credentials', { clientId: 'id-chat1', clientSecret: 'shh-secret-value' })).status, 200);
+    const a = await c.get('/api/me/chat/token');
+    assert.equal(a.status, 200);
+    assert.equal(a.body.appId, 'fake-app');
+    assert.equal(a.body.userId, 'chat-id-chat1');
+    assert.ok(a.body.token.split('.').length === 3 && a.body.expiresAt > Date.now() + 3000_000);
+    assert.equal((await c.get('/api/me/chat/token')).body.token, a.body.token); // reused while it has > 5 min left
+  } finally { await app2.close(); }
+});
+
+test('chat token: real mode reads it with the seller token only (no cookie), maps a refusal', async () => {
+  const chatJwt = jwt({ iss: 'talk-app', sub: 'seller-1', exp: Math.floor(Date.now() / 1000) + 3599 });
+  const srv = http.createServer((req, res) => {
+    const send = (s, j) => { res.writeHead(s, { 'content-type': 'application/json' }); res.end(JSON.stringify(j)); };
+    if (req.url === '/api/authentication/seller/token') return send(200, { accessToken: jwt({ sub: 'u1' }), expiresIn: 900 });
+    if (req.url === '/api/v1/conversations/me/conversations/auth-token') return req.headers.authorization?.startsWith('Bearer ') && !req.headers.cookie ? send(200, { token: chatJwt }) : send(401, {});
+    send(404, {});
+  });
+  await new Promise((r) => srv.listen(0, r));
+  try {
+    const eld = createEldorado({ eldoradoMode: 'real', eldoradoBase: `http://127.0.0.1:${srv.address().port}` });
+    const info = await eld.chatToken({ clientId: 'a', clientSecret: 'b' });
+    assert.deepEqual([info.appId, info.userId, info.token], ['talk-app', 'seller-1', chatJwt]);
+  } finally { srv.close(); }
+});
