@@ -5,7 +5,7 @@ import { listTime } from './chatUtils.js';
 
 const FILTERS = [['all', 'All'], ['unread', 'Unread']];
 
-export function ConversationList({ items, activeId, onPick }) {
+export function ConversationList({ items, activeId, onPick, canLoadMore, onLoadMore }) {
   const [q, setQ] = useState('');
   const [f, setF] = useState('all');
   const shown = useMemo(() => items.filter((c) => (f === 'all' || c.isUnread) && `${c.buyer} ${c.subject} ${c.lastMessage?.plaintext || ''}`.toLowerCase().includes(q.trim().toLowerCase())), [items, q, f]);
@@ -40,9 +40,9 @@ export function ConversationList({ items, activeId, onPick }) {
                     <span className={`truncate ${c.isUnread ? 'font-bold' : 'font-semibold'}`}>{c.buyer}</span>
                     <span className={`shrink-0 text-xs ${c.isUnread ? 'font-semibold text-tx' : 'text-mut'}`}>{listTime(c.lastMessageAt)}</span>
                   </span>
-                  <span className="block truncate text-xs text-mut">{c.subject}</span>
+                  {c.subject && c.subject !== c.buyer && <span className="block truncate text-xs text-mut">{c.subject}</span>}
                   <span className="mt-0.5 flex items-center justify-between gap-2">
-                    <span className={`truncate text-sm ${c.isUnread ? 'text-tx' : 'text-mut'}`}>{c.lastMessage?.sender === 'me' && <span className="text-mut">You: </span>}{c.lastMessage?.plaintext}</span>
+                    <span className={`truncate text-sm ${c.isUnread ? 'text-tx' : 'text-mut'}`}>{c.lastMessage?.sender === 'me' && <span className="text-mut">You: </span>}{c.lastMessage?.plaintext || 'No messages yet'}</span>
                     {c.unreadMessageCount > 0 && <span className="grid min-w-5 shrink-0 place-items-center rounded-full bg-acc px-1.5 text-xs font-bold leading-5 text-ink" aria-label={`${c.unreadMessageCount} unread`}>{c.unreadMessageCount}</span>}
                   </span>
                 </span>
@@ -50,7 +50,8 @@ export function ConversationList({ items, activeId, onPick }) {
             </li>
           );
         })}
-        {shown.length === 0 && <li className="p-8 text-center text-sm text-mut">No chats match.</li>}
+        {shown.length === 0 && <li className="p-8 text-center text-sm text-mut">{items.length ? 'No chats match.' : 'You have no chats yet.'}</li>}
+        {canLoadMore && <li className="p-3 text-center"><button onClick={onLoadMore} className="cursor-pointer rounded-lg border border-line px-3 py-1.5 text-sm hover:border-acc-t">Load older chats</button></li>}
       </ul>
     </div>
   );

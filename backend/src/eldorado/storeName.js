@@ -44,12 +44,25 @@ export function gamesFrom(subs, received) {
   return Object.values(found).map((g) => ({ ...g, categories: Object.entries(g.categories).map(([id, name]) => ({ id, name })) }));
 }
 
+// What the browser needs to open the chat: the chat token plus the ids inside it (TalkJS app id and the seller's chat user id).
+function chatInfo(token) {
+  const c = claimsOf(token) || {};
+  const appId = c.iss || c.tid || c.appId, userId = c.sub || c.userId;
+  if (!appId || !userId) throw new HttpError(502, 'chat_token_invalid', 'Eldorado gave a chat token we cannot use');
+  return { token, appId: String(appId), userId: String(userId), expiresAt: Number(c.exp) ? Number(c.exp) * 1000 : Date.now() + 30 * 60_000 };
+}
+
 export function createEldorado(cfg, { client } = {}) {
   if (cfg.eldoradoMode === 'fake') {
     return {
       async readStoreName({ clientId }) {
         if (clientId.startsWith('bad')) throw new HttpError(401, 'eldorado_rejected', 'Eldorado rejected these keys');
         return `store-${clientId}`;
+      },
+      async chatToken({ clientId }) {
+        if (clientId.startsWith('bad')) throw new HttpError(401, 'eldorado_rejected', 'Eldorado rejected these keys');
+        const part = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+        return chatInfo(`h.${part({ iss: 'fake-app', sub: `chat-${clientId}`, exp: Math.floor(Date.now() / 1000) + 3599 })}.s`);
       },
       async findGames() { return gamesFrom([{ gameId: 17, gameName: 'League of Legends', boostingCategoryId: 5, boostingCategoryName: 'Rank Boost', isSubscribed: true }], []); },
     };
@@ -62,6 +75,17 @@ export function createEldorado(cfg, { client } = {}) {
           const { accessToken } = await api.getToken({ clientId, clientSecret });
           const fromProfile = storeNameFromProfile(await api.get(accessToken, '/api/users/me'));
           return fromProfile || storeNameFromClaims(claimsOf(accessToken));
+        } catch (e) {
+          throw mapError(e);
+        }
+      },
+      // Read only: GET /api/v1/conversations/me/conversations/auth-token with the seller token.
+      async chatToken({ clientId, clientSecret }) {
+        try {
+          const { accessToken } = await api.getToken({ clientId, clientSecret });
+          const r = await api.getChatToken(accessToken);
+          if (!r?.token) throw new HttpError(502, 'chat_token_invalid', 'Eldorado gave no chat token');
+          return chatInfo(r.token);
         } catch (e) {
           throw mapError(e);
         }
@@ -83,6 +107,9 @@ export function createEldorado(cfg, { client } = {}) {
       throw new HttpError(503, 'eldorado_disabled', 'Eldorado connection is not enabled yet');
     },
     async findGames() {
+      throw new HttpError(503, 'eldorado_disabled', 'Eldorado connection is not enabled yet');
+    },
+    async chatToken() {
       throw new HttpError(503, 'eldorado_disabled', 'Eldorado connection is not enabled yet');
     },
   };

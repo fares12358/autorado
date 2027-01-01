@@ -33,11 +33,13 @@ export function MessagePane({ conv, onBack, onLoadOlder, loadingOlder }) {
       <header className="flex items-center gap-3 border-b border-line px-3 py-2.5">
         <button onClick={onBack} aria-label="Back to chats" className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-hover md:hidden"><FiArrowLeft /></button>
         <Avatar name={conv.buyer} src={conv.photoUrl} size={40} />
-        <div className="min-w-0 flex-1"><p className="truncate font-semibold">{conv.buyer}</p><p className="truncate text-xs text-mut">{conv.subject}</p></div>
+        <div className="min-w-0 flex-1"><p className="truncate font-semibold">{conv.buyer}</p><p className="truncate text-xs text-mut">{conv.subject !== conv.buyer && conv.subject}</p></div>
         {label && <span className="hidden sm:block"><Badge tone={tone}>{label}</Badge></span>}
       </header>
 
       <div ref={box} className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-surface px-3 pb-3 sm:px-5" role="log" aria-label={`Messages with ${conv.buyer}`}>
+        {conv.loading && <div className="grid place-items-center py-10 text-sm text-mut">Loading messages…</div>}
+        {!conv.loading && conv.messages.length === 0 && <p className="py-10 text-center text-sm text-mut">No messages in this chat yet.</p>}
         {conv.hasOlder && <div className="flex justify-center pt-3"><Button onClick={onLoadOlder} disabled={loadingOlder}>{loadingOlder ? 'Loading…' : 'Load older messages'}</Button></div>}
         {items.map((it) => it.kind === 'day'
           ? <div key={it.key} className="sticky top-0 z-10 flex justify-center py-2"><span className="rounded-full bg-card2 px-3 py-1 text-xs font-medium text-mut shadow-sm">{dayLabel(it.ts)}</span></div>

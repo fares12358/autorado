@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@talkjs/core": "^1.13.0",
     "axios": "^1.23.0",
     "framer-motion": "^15.0.3",
     "react": "^19.3.1",

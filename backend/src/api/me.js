@@ -52,6 +52,20 @@ export function meRouter(ctx) {
     res.json({ games: await ctx.eldorado.findGames(decryptJson(ctx.ring, row.enc)) });
   });
 
+  // Chat (view only): the browser opens TalkJS itself with this token. Read only, nothing is sent or marked. The token is kept in memory
+  // until 5 minutes before it ends, so many tabs or page loads make one Eldorado call.
+  const chatTokens = new Map();
+  r.get('/chat/token', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const hit = chatTokens.get(req.user.id);
+    if (hit && hit.expiresAt > Date.now() + 5 * 60_000) return res.json(hit);
+    const row = await store.findOne('credentials', { userId: req.user.id });
+    if (!row || row.status !== 'ok') throw bad('no_credentials');
+    const info = await ctx.eldorado.chatToken(decryptJson(ctx.ring, row.enc));
+    chatTokens.set(req.user.id, info);
+    res.json(info);
+  });
+
   // Boost settings: the server holds them, the website edits them.
   r.get('/settings', async (req, res) => res.json(await loadSettings(store, req.user.id)));
   r.put('/settings', async (req, res) => res.json(await saveSettings(store, req.user.id, req.body.settings)));
