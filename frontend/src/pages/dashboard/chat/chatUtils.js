@@ -41,3 +41,18 @@ const HUES = ['#f5b63a', '#0a0a0a', '#15803d', '#1d4ed8', '#9333ea', '#b3261e', 
 export const avatarColor = (name = '') => HUES[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % HUES.length];
 
 export const fileSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+// Which list a conversation belongs to. The real field values are not known yet, so this is a tolerant guess (edit the patterns here):
+//  boosting    = has a boosting request / offer / request state field
+//  support     = any custom field name or value, or the subject, says support / ticket / dispute
+//  prepurchase = says pre-purchase / inquiry, or it is not boosting/support and has no order field
+export function kindOf(c) {
+  const custom = c.custom || {};
+  const keys = Object.keys(custom);
+  if (keys.some((k) => /^(boostingRequestId|offerId|requestState|boostingOfferId)$/i.test(k) && custom[k])) return 'boosting';
+  const words = `${c.subject || ''} ${keys.join(' ')} ${Object.values(custom).join(' ')}`;
+  if (/support|ticket|dispute|help.?desk/i.test(words)) return 'support';
+  if (/pre.?purchase|inquiry|enquiry/i.test(words)) return 'prepurchase';
+  return keys.some((k) => /order/i.test(k) && custom[k]) ? 'order' : 'prepurchase';
+}
+export const KIND_FILTERS = [['all', 'All'], ['boosting', 'Boosting orders'], ['support', 'Support'], ['prepurchase', 'Pre-purchase']];
