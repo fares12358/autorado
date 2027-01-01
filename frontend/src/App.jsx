@@ -27,6 +27,7 @@ import AdminLimits from './pages/admin/Limits.jsx';
 import Bots from './pages/admin/Bots.jsx';
 import Team from './pages/admin/Team.jsx';
 import AdminActivity from './pages/admin/History.jsx';
+import Trace from './pages/admin/Trace.jsx';
 
 function DashboardArea() {
   return (
@@ -74,6 +75,7 @@ function AdminArea() {
           <Route path="defaults" element={<Defaults />} />
           <Route path="limits" element={<AdminLimits />} />
           <Route path="activity" element={<AdminActivity />} />
+          <Route path="trace" element={<Trace />} />
           <Route path="team/*" element={<Team />} />
           <Route path="*" element={<Navigate to="/admin" replace />} />
         </Route>

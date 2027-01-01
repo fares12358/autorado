@@ -15,6 +15,7 @@ import { notifyOffer, notifyText } from '../services/alerts.js';
 import { recordLimitEvent } from '../services/limits.js';
 import { readImageFile } from '../services/chatImages.js';
 import { sectionAllowed, gameAllowed } from '../services/permissions.js';
+import { noopTrace } from '../lib/trace.js';
 
 const WAIT_429_MS = 60_000; // fares: on a 429 wait 60 s
 const SEEN_KEEP = 600;
@@ -25,6 +26,9 @@ const errText = (e) => `${e?.message || e}${e?.detail ? ` (${e.detail})` : ''}`;
 
 export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), detailGapMs = 700 } = {}) {
   const { store, ring } = ctx;
+  const tr = ctx.trace || noopTrace; // timing only (BOOST_TRACE), never changes what the bot does
+  const short = (id) => String(id || '').slice(0, 8);
+  const ageOf = (item) => { const t = Date.parse(item?.createdDate); return Number.isFinite(t) ? Date.now() - t : null; };
   const tokens = new Map(); // userId -> { token, exp }   (memory only, never stored)
   const retries = new Map(); // requestId -> offer retries after 429/403
   const inflight = new Set(); // background chat jobs
@@ -102,22 +106,33 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
   }
 
   // Sends the chat for one request. conversationId null = open it first. Returns 'sent' | 'wait' | 'skipped' | 'failed'.
-  async function sendChatFor(user, req, plan, conversationId) {
+  const sendChatFor = (user, req, plan, conversationId) => tr.scope('chat', { req: short(req.id), opened: !conversationId }, async () => {
+    const r = await sendChatForRaw(user, req, plan, conversationId);
+    tr.note({ result: r });
+    return r;
+  });
+  async function sendChatForRaw(user, req, plan, conversationId) {
     const key = `chat:${req.id}`;
     if (!(await claim(user.id, key))) { await chatNote(user.id, req, 'not sent, this request already got its chat message (or another send is running)'); await dropPending(user.id, req.id); return 'skipped'; }
     const client = clientFor(user.id, 'chat');
+    tr.mark('claimed');
     try {
       if (plan.delaySeconds) await sleep(plan.delaySeconds * 1000);
+      tr.mark('delay_done', { delayS: plan.delaySeconds || 0 });
       const { settings } = await loadSettings(store, user.id);
+      tr.mark('settings');
       if (settings.mode !== 'live') { await release(user.id, key); await chatNote(user.id, req, 'not sent now, the bot is Off. It waits and sends when Live is back.'); await addPending(user.id, req, plan); return 'wait'; }
       const token = await tokenFor(user.id, client);
+      tr.mark('token');
       let convId = conversationId;
       if (!convId) {
         const conv = await client.createConversation(token, req.id);
+        tr.mark('conversation_opened');
         convId = conv?.talkJsConversationId;
         if (!convId) throw new Error('Eldorado did not return a conversation id (the chat may not be open to sellers yet)');
       }
       const chatToken = (await client.getChatToken(token))?.token;
+      tr.mark('chat_token');
       if (!chatToken) throw new Error('no chat token from Eldorado');
       let image = null;
       if (plan.image) {
@@ -125,9 +140,13 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
         if (row) image = { mime: row.mime, bytes: row.bytes };
         else await chatNote(user.id, req, 'no picture saved for this, sending the text only');
       }
+      tr.mark('image_ready', { image: !!image });
       const r = await sendChat(talk, { token: chatToken, conversationId: convId, text: plan.text, image });
+      tr.mark('talk_sent');
+      tr.note({ talk: r.steps });
       await settle(user.id, key, { status: 'sent' });
       await dropPending(user.id, req.id);
+      tr.mark('settled');
       await chatNote(user.id, req, `sent${r.imageSent ? ' (text and picture)' : ' (text)'}. Steps: ${r.steps.join(' > ')}`);
       return 'sent';
     } catch (e) {
@@ -163,6 +182,7 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
 
   async function checkPending(user, client, token) {
     const st = (await getState(store, user.id)) || {};
+    tr.note({ pending: Object.keys(st.pendingChats || {}).length });
     for (const [id, w] of Object.entries(st.pendingChats || {})) {
       if (now() - w.since > PENDING_MAX_MS) { await dropPending(user.id, id); await chatNote(user.id, w.req, 'gave up waiting: the buyer did not open the chat within 2 days'); continue; }
       if (w.retryAt && now() < w.retryAt) continue;
@@ -189,7 +209,7 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
       return 'skipped';
     }
     let detail;
-    try { detail = await client.getRequest(token, item.id); }
+    try { detail = await client.getRequest(token, item.id); tr.mark('detail'); }
     catch (e) {
       if (e instanceof EldoradoError && (e.kind === 'rate_limit' || e.kind === 'forbidden')) { await backoff(user.id, `Eldorado limited the request reading (${e.status})`); return 'retry'; }
       await log(user.id, { kind: 'error', id: item.id, text: `detail fetch failed: ${errText(e)}` });
@@ -197,8 +217,9 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
     }
     const req = R.parseRequest(item, detail);
     const offer = R.computeOffer(req, settings);
+    tr.mark('computed');
     const entry = { kind: 'request', id: req.id, mode: 'live', game: req.gameId, gameName: g.name, category: req.categoryTitle, buyer: req.buyer, fields: req.fields, action: offer.action, reasons: offer.reasons, price: offer.price, delivery: offer.delivery?.label, message: offer.message, breakdown: offer.breakdown, outcome: '' };
-    if (offer.action !== 'offer') { entry.outcome = 'skipped'; await log(user.id, entry); return 'skipped'; }
+    if (offer.action !== 'offer') { entry.outcome = 'skipped'; await log(user.id, entry); tr.mark('skip_logged'); return 'skipped'; }
     const payload = R.buildOfferPayload(req, offer);
     entry.payload = payload;
     const plan = R.chatPlan(req, offer, settings);
@@ -207,20 +228,27 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
     // ---- guards, in this order, right before sending ----
     const fresh = await loadSettings(store, user.id);
     if (fresh.settings.mode !== 'live') { entry.outcome = 'not sent: the bot was switched Off'; await log(user.id, entry); return 'skipped'; }
+    tr.mark('fresh_settings');
     const cap = await capReached(user.id, settings);
     if (cap) { entry.outcome = `not sent: ${cap}`; await log(user.id, entry); return 'skipped'; }
     if (!(await claim(user.id, req.id))) { entry.outcome = 'not sent: this request already got an offer from the bot'; await log(user.id, entry); return 'skipped'; }
+    tr.mark('claimed');
     try {
       const res = await client.createOffer(token, payload.body.details);
+      tr.mark('offer_sent', { ageMs: ageOf(item) });
       await settle(user.id, req.id, { status: 'sent', offerId: res?.id ?? null, sentAt: now() });
+      tr.mark('settled');
       entry.outcome = `SENT${res?.id ? ` (offer ${res.id})` : ''}`;
       await log(user.id, entry);
+      tr.mark('logged');
       const dv = detail?.boostingRequestDetails?.descriptionValues || [];
       notifyOffer(ctx, user.id, {
         game: req.gameName || g.name, request: req.categoryTitle, price: offer.price, delivery: offer.delivery?.label, message: offer.message, buyer: req.buyer,
         link: `https://www.eldorado.gg/boosting-request/${req.id}`, details: dv.map((v) => [v.label, v.value]),
       }).catch(() => {});
+      tr.mark('alert_started');
       track(startChat(user, req, plan).catch((e) => log(user.id, { kind: 'error', id: req.id, text: `chat failed: ${errText(e)}` })));
+      tr.mark('chat_started');
       return 'offer';
     } catch (e) {
       const status = e.status || 0;
@@ -249,18 +277,24 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
   async function cycle(user) {
     const { settings } = await loadSettings(store, user.id);
     const st0 = (await getState(store, user.id)) || {};
+    tr.mark('settings_state');
     if (settings.mode !== 'live') return { ran: false };
     const why = await stopReason(user, settings);
+    tr.mark('stop_checks');
     if (why) { await halt(user, why); return { ran: false }; }
     if (st0.backoffUntil && now() < st0.backoffUntil) return { ran: false };
 
     const client = clientFor(user.id);
     await patchState(store, user.id, { lastCheckAt: now() });
+    tr.mark('last_check_saved');
     const sum = { ran: true, checks: 1, offers: 0, skipped: 0, errors: 0 };
     try {
       const token = await tokenFor(user.id, client);
+      tr.mark('token');
       const list = await client.listReceivedRequests(token, {});
       const items = Array.isArray(list) ? list : list?.results || list?.items || [];
+      tr.mark('list');
+      const tList = tr.now();
       let seen = Array.isArray(st0.seen) ? st0.seen : null;
       if (st0.needBaseline || seen === null) {
         seen = settings.processExistingOnStart ? [] : items.map((i) => i.id);
@@ -269,16 +303,26 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
         if (!settings.processExistingOnStart) return sum;
       }
       await checkPending(user, client, token);
+      tr.mark('pending_checked');
       const todo = items.filter((i) => !seen.includes(i.id)).reverse(); // oldest first
+      tr.note({ listed: items.length, fresh: todo.length });
       let first = true;
       for (const item of todo) {
         const cur = await getState(store, user.id);
+        tr.mark('item_state');
         if (cur?.backoffUntil && now() < cur.backoffUntil) break;
         if (!first) await sleep(detailGapMs);
+        tr.mark('item_gap');
         first = false;
         seen.push(item.id);
         await patchState(store, user.id, { seen: seen.slice(-SEEN_KEEP) });
-        const r = await handle(user, settings, item, client, token);
+        tr.mark('item_seen_saved');
+        const r = await tr.scope('request', { req: short(item.id), game: item.gameId, queuedMs: Math.round(tr.now() - tList), ageAtDetectMs: ageOf(item) }, async () => {
+          const out = await handle(user, settings, item, client, token);
+          tr.note({ outcome: out });
+          return out;
+        });
+        tr.mark('item_done');
         if (r === 'retry') { seen = seen.filter((x) => x !== item.id); await patchState(store, user.id, { seen: seen.slice(-SEEN_KEEP) }); break; }
         if (r === 'offer') sum.offers += 1; else if (r === 'skipped') sum.skipped += 1; else if (r === 'error') sum.errors += 1;
       }

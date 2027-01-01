@@ -94,6 +94,12 @@ export function adminRouter(ctx) {
   };
   // Every account (not pending): which bots it has on, whether it may use them, and how its bots did today. The page filters, so nothing is hidden here.
   // Accounts with every bot off skip the costly log reads.
+  // Boost timing trace (BOOST_TRACE=on). Read only: numbers and short ids, nothing secret.
+  r.get('/trace', ...need('settings.read'), (_req, res) => res.json(ctx.trace?.snapshot?.() || { enabled: false }));
+  r.get('/trace/download', ...need('settings.read'), (_req, res) => {
+    res.set('Content-Type', 'text/plain; charset=utf-8').set('Content-Disposition', 'attachment; filename="boost-trace.jsonl"').send(ctx.trace?.text?.() || '');
+  });
+
   r.get('/bots', ...need('users.read'), async (_req, res) => {
     const users = (await store.find('users', {}, { limit: 5000 })).filter((u) => u.status !== 'pending');
     const day = new Date(Date.now() - 864e5);

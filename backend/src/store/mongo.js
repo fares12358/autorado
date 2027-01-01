@@ -58,6 +58,7 @@ export async function createMongoStore({ uri, dbName }) {
     update: (coll, filter, set) => wrap(coll, async (c) => (await c.updateMany(toDb(filter), { $set: set })).matchedCount),
     delete: (coll, filter) => wrap(coll, async (c) => (await c.deleteMany(toDb(filter))).deletedCount),
     count: (coll, filter = {}) => wrap(coll, (c) => c.countDocuments(toDb(filter))),
+    ping: async () => { await db.command({ ping: 1 }); }, // used only by the boost timing trace
     close: () => client.close(),
   };
 }

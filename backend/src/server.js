@@ -11,12 +11,18 @@ import { loadTalk } from './eldorado/chat.js';
 import { startWorker } from './worker/index.js';
 import { migrateChatImages } from './services/chatImages.js';
 import { seedAdmin } from './services/seedAdmin.js';
+import { createTrace, noopTrace } from './lib/trace.js';
+import path from 'node:path';
+import { uploadDir } from './services/chatImages.js';
 
 // A stray error in a background task is logged, never a crash of the whole server.
 process.on('unhandledRejection', (e) => console.error('[server] unhandled error:', e?.stack || e));
 const cfg = loadConfig();
-const store = await openStore(cfg);
-const ctx = { cfg, store, mailer: createMailer(cfg), eldorado: createEldorado(cfg), ring: loadKeyRing(cfg), notifier: createNotifier(cfg) };
+// BOOST_TRACE=on: a stop-watch around the boost bot and the database (records only, changes nothing). Off = no-op.
+const trace = cfg.boostTrace ? createTrace({ file: path.join(uploadDir(), 'trace', 'boost-trace.log') }) : noopTrace;
+const store = trace.wrapStore(await openStore(cfg));
+const ctx = { cfg, store, trace, mailer: createMailer(cfg), eldorado: createEldorado(cfg), ring: loadKeyRing(cfg), notifier: createNotifier(cfg) };
+trace.start(store);
 // Local dev only: the in-memory store starts empty, so ADMIN_EMAIL/ADMIN_PASSWORD create an admin at boot.
 if (store.kind === 'memory' && process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) await seedAdmin(store, cfg, process.env.ADMIN_EMAIL.toLowerCase(), process.env.ADMIN_PASSWORD);
 try { const r = await migrateChatImages(store); if (r.moved || r.orphans) console.log(`[uploads] moved ${r.moved} picture(s) from the database to files, removed ${r.orphans} unused file(s)`); } catch (e) { console.error('[uploads] check failed:', e.message); }
@@ -30,5 +36,5 @@ else {
 const server = createApp(ctx).listen(cfg.port, () => console.log(`[api] listening on ${cfg.port} (${store.kind} store, eldorado ${cfg.eldoradoMode})`));
 
 for (const sig of ['SIGTERM', 'SIGINT']) {
-  process.on(sig, () => server.close(async () => { ctx.worker?.stop(); await store.close(); process.exit(0); }));
+  process.on(sig, () => server.close(async () => { ctx.worker?.stop(); await trace.stop(); await store.close(); process.exit(0); }));
 }
