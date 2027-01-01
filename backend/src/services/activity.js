@@ -45,7 +45,7 @@ async function setState(store, userId, patch) {
 }
 
 // ---- boost chats waiting for the buyer: one small row each in `pendingChats` (they used to sit inside botState and made it huge) ----
-export const PENDING_MAX_MS = 3600e3; // fares: a chat the buyer has not opened within 1 hour is given up
+export const PENDING_MAX_MS = 1800e3; // fares: a chat the buyer has not opened within 30 minutes is given up
 export const pendingDelay = (ageMs) => (ageMs < 300e3 ? 5_000 : 20_000); // looked at every 5 s in the first 5 minutes, then every 20 s
 export async function putPending(store, userId, req, plan, at, patch = {}) {
   const row = await store.findOne('pendingChats', { userId, requestId: req.id });

@@ -5,7 +5,7 @@
 // Eldorado is reached only through `eldorado` (the client) and `talk` (TalkJS), both passed in, so tests use fakes.
 import R from '../../core/src/rules.js';
 import { EldoradoError } from '../eldorado/client.js';
-import { sendChat } from '../eldorado/chat.js';
+import { sendChat, createChatPool } from '../eldorado/chat.js';
 import { decryptJson } from '../lib/secrets.js';
 import { DuplicateKeyError } from '../store/schema.js';
 import { accessState } from '../services/defaults.js';
@@ -23,7 +23,7 @@ const SEEN_KEEP = 100; // the list holds at most 20 active requests, so the last
 const CHECKS_PER_CYCLE = 3; // waiting chats looked at per cycle (each one is an Eldorado call)
 const LAST_CHECK_EVERY_MS = 10_000; // 'last check' on the website is written at most this often
 const RUN_WRITE_EVERY_MS = 30_000;
-const CHAT_RETRY_MS = 60_000, CHAT_TRIES = 3;
+const CHAT_RETRY_MS = 2_000, CHAT_TRIES = 3; // a failed chat is tried again after 2 s
 const MAX_OFFER_RETRIES = 5;
 const errText = (e) => `${e?.message || e}${e?.detail ? ` (${e.detail})` : ''}`;
 
@@ -37,6 +37,24 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
   const retries = new Map(); // requestId -> offer retries after 429/403
   const inflight = new Set(); // background chat jobs
   const track = (p) => { inflight.add(p); p.finally(() => inflight.delete(p)); return p; };
+  const pool = createChatPool(talk); // one warm TalkJS session per account
+  const chatTokens = new Map(); // userId -> { token, exp } (the chat token lives about an hour)
+  const warming = new Set();
+  const tokenExp = (t) => { try { return Number(JSON.parse(Buffer.from(String(t).split('.')[1], 'base64url').toString('utf8')).exp) * 1000 || 0; } catch { return 0; } };
+  async function chatTokenFor(userId, client, token) {
+    const c = chatTokens.get(userId);
+    if (c && c.exp > now() + 120_000) return c.token;
+    const t = (await client.getChatToken(token))?.token;
+    if (t) chatTokens.set(userId, { token: t, exp: tokenExp(t) || now() + 30 * 60_000 });
+    return t;
+  }
+  // Before any request comes: get the chat token and open the TalkJS connection, so the first message does not pay for them.
+  function warmChat(userId, client, token) {
+    const c = chatTokens.get(userId);
+    if ((c && c.exp > now() + 300_000 && pool.has(userId, c.token)) || warming.has(userId)) return;
+    warming.add(userId);
+    (async () => { const t = await chatTokenFor(userId, client, token); if (t) pool.warm(userId, t); })().catch(() => {}).finally(() => warming.delete(userId));
+  }
   const holds = new Map(); // userId -> until when the WHOLE bot waits (429 on the list, a request or an offer)
   const chatPause = new Map(); // userId -> until when only the waiting-chat checks and chat sends rest (429 on chat calls)
   const runs = new Map(); // userId -> the open run row and its counters, written every 30 s
@@ -135,22 +153,26 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
     if (!(await claim(user.id, key))) { await chatNote(user.id, req, 'not sent, this request already got its chat message (or another send is running)'); await dropPending(user.id, req.id); return 'skipped'; }
     const client = clientFor(user.id, 'chat');
     tr.mark('claimed');
+    let stage = 'start';
     try {
       if (plan.delaySeconds) await sleep(plan.delaySeconds * 1000);
       tr.mark('delay_done', { delayS: plan.delaySeconds || 0 });
       const settings = await settingsFor(user.id);
       tr.mark('settings');
       if (settings.mode !== 'live') { await release(user.id, key); await chatNote(user.id, req, 'not sent now, the bot is Off. It waits and sends when Live is back.'); await addPending(user.id, req, plan); return 'wait'; }
+      stage = 'Eldorado token';
       const token = await tokenFor(user.id, client);
       tr.mark('token');
       let convId = conversationId;
       if (!convId) {
+        stage = 'open the conversation';
         const conv = await client.createConversation(token, req.id);
         tr.mark('conversation_opened');
         convId = conv?.talkJsConversationId;
         if (!convId) throw new Error('Eldorado did not return a conversation id (the chat may not be open to sellers yet)');
       }
-      const chatToken = (await client.getChatToken(token))?.token;
+      stage = 'chat token';
+      const chatToken = await chatTokenFor(user.id, client, token);
       tr.mark('chat_token');
       if (!chatToken) throw new Error('no chat token from Eldorado');
       let image = null;
@@ -160,7 +182,8 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
         else await chatNote(user.id, req, 'no picture saved for this, sending the text only');
       }
       tr.mark('image_ready', { image: !!image });
-      const r = await sendChat(talk, { token: chatToken, conversationId: convId, text: plan.text, image });
+      stage = 'TalkJS';
+      const r = await sendChat(talk, { token: chatToken, conversationId: convId, text: plan.text, image, pool, key: user.id });
       tr.mark('talk_sent');
       tr.note({ talk: r.steps });
       await settle(user.id, key, { status: 'sent' });
@@ -170,6 +193,8 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
       return 'sent';
     } catch (e) {
       await release(user.id, key); // a failed send never counts as sent
+      const where = e?.step || stage; // names the step only, never a key or token
+      if (!(e instanceof EldoradoError) || (e.kind !== 'rate_limit' && e.kind !== 'forbidden')) chatTokens.delete(user.id);
       if (e instanceof EldoradoError && (e.kind === 'rate_limit' || e.kind === 'forbidden')) {
         chatPause.set(user.id, now() + WAIT_429_MS); // only the chat rests: new requests and offers go on
         await addPending(user.id, req, plan, { retryAt: now() + WAIT_429_MS, nextCheckAt: now() + WAIT_429_MS });
@@ -179,11 +204,11 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
       const tries = ((await getPending(store, user.id, req.id))?.tries || 0) + 1;
       if (tries < CHAT_TRIES) {
         await addPending(user.id, req, plan, { tries, retryAt: now() + CHAT_RETRY_MS, nextCheckAt: now() + CHAT_RETRY_MS });
-        await chatNote(user.id, req, `FAILED (${tries}/${CHAT_TRIES}): ${errText(e)}. Trying again in 60 s.`);
+        await chatNote(user.id, req, `FAILED (${tries}/${CHAT_TRIES}) at step "${where}": ${errText(e)}. Trying again in 2 s.`);
       } else {
         await dropPending(user.id, req.id);
-        await chatNote(user.id, req, `FAILED: ${errText(e)}. Gave up after ${CHAT_TRIES} tries.`);
-        await appendError(store, user.id, { kind: 'chat', text: errText(e) });
+        await chatNote(user.id, req, `FAILED at step "${where}": ${errText(e)}. Gave up after ${CHAT_TRIES} tries.`);
+        await appendError(store, user.id, { kind: 'chat', text: `step "${where}": ${errText(e)}` });
       }
       return 'failed';
     }
@@ -199,14 +224,14 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
   }
 
   // Chats waiting for the buyer to open them. At most CHECKS_PER_CYCLE per cycle, each one only when it is due (every 5 s in its first
-  // 5 minutes, every 20 s after that), and given up after 1 hour. A 429 here only pauses these checks.
+  // 5 minutes, every 20 s after that), and given up after 30 minutes. A 429 here only pauses these checks.
   async function checkPending(user, client, token) {
     const t = now();
     if ((chatPause.get(user.id) || 0) > t) return;
     if (t - (lastExpire.get(user.id) || 0) > 60_000) {
       lastExpire.set(user.id, t);
       const n = await expirePending(store, user.id, t);
-      if (n) await log(user.id, { kind: 'info', chat: true, text: `${n} waiting chat(s) given up: the buyer did not open the chat within 1 hour.` });
+      if (n) await log(user.id, { kind: 'info', chat: true, text: `${n} waiting chat(s) given up: the buyer did not open the chat within 30 minutes.` });
     }
     const due = await duePending(store, user.id, t, CHECKS_PER_CYCLE);
     tr.note({ pending: due.length });
@@ -274,6 +299,8 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
     try {
       const res = await client.createOffer(token, payload.body.details);
       tr.mark('offer_sent', { ageMs: ageOf(item) });
+      track(startChat(user, req, plan).catch((e) => log(user.id, { kind: 'error', id: req.id, text: `chat failed: ${errText(e)}` }))); // the chat starts at once, in parallel with the bookkeeping and the alert
+      tr.mark('chat_started');
       await settle(user.id, req.id, { status: 'sent', offerId: res?.id ?? null, sentAt: now() });
       tr.mark('settled');
       entry.outcome = `SENT${res?.id ? ` (offer ${res.id})` : ''}`;
@@ -285,8 +312,6 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
         link: `https://www.eldorado.gg/boosting-request/${req.id}`, details: dv.map((v) => [v.label, v.value]),
       }).catch(() => {});
       tr.mark('alert_started');
-      track(startChat(user, req, plan).catch((e) => log(user.id, { kind: 'error', id: req.id, text: `chat failed: ${errText(e)}` })));
-      tr.mark('chat_started');
       return 'offer';
     } catch (e) {
       const status = e.status || 0;
@@ -320,7 +345,7 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
     if (st0.pendingChats) { // older versions kept the waiting chats inside this row: move the young ones, drop the rest
       const m = await migratePending(store, user.id, st0, now());
       st0.pendingChats = null;
-      if (m.moved || m.dropped) await log(user.id, { kind: 'info', chat: true, text: `Waiting chats cleaned up: ${m.moved} kept, ${m.dropped} older than 1 hour dropped.` });
+      if (m.moved || m.dropped) await log(user.id, { kind: 'info', chat: true, text: `Waiting chats cleaned up: ${m.moved} kept, ${m.dropped} older than 30 minutes dropped.` });
     }
     const why = await stopReason(user, settings);
     tr.mark('stop_checks');
@@ -334,6 +359,7 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
     try {
       const token = await tokenFor(user.id, client);
       tr.mark('token');
+      warmChat(user.id, client, token);
       const list = await client.listReceivedRequests(token, {});
       const items = Array.isArray(list) ? list : list?.results || list?.items || [];
       tr.mark('list');
@@ -418,5 +444,5 @@ export function createBoostWorker(ctx, { createClient, talk, sleep = (ms) => new
     }
   }
 
-  return { cycle, recordRun, userFor, settingsFor, idle: () => Promise.all([...inflight]), tokens };
+  return { cycle, recordRun, userFor, closeChats: () => pool.closeAll(), settingsFor, idle: () => Promise.all([...inflight]), tokens };
 }

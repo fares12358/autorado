@@ -66,6 +66,7 @@ test('first look only marks what is there; a new request gets one offer and one 
   assert.equal(x.el.s.convs.length, 1); // buyer does not have to start: the seller opens the chat
   assert.equal(x.tk.sent.length, 1);
   assert.equal(x.tk.sent[0][0], 'conv-new1');
+  assert.equal(x.el.s.calls.filter((c) => c === 'chatToken').length, 1); // the warm-up token is reused for the message
   await x.run(); await x.run(); // nothing new: nothing more is sent
   assert.equal(x.el.s.offers.length, 1);
   assert.equal(x.tk.sent.length, 1);
@@ -148,11 +149,12 @@ test('a real error on the offer switches the bot Off, logs it and never retries'
 
 test('chat failures are retried and then given up; the offer stays sent', async () => {
   const x = await setup('w7@example.com');
+  x.el.s.chatTokenError = new Error('boom'); // the warm-up fails quietly, the real send reports it
   await x.run();
   x.el.addRequest('c1');
-  x.el.s.chatTokenError = new Error('boom');
   await x.run();
-  for (let i = 0; i < 3; i++) { x.clock.advance(61_000); await x.run(); }
+  assert.ok((await x.logs()).some((l) => /FAILED \(1\/3\) at step "chat token": boom. Trying again in 2 s/.test(l.text || '')));
+  for (let i = 0; i < 3; i++) { x.clock.advance(3_000); await x.run(); }
   assert.equal(x.el.s.offers.length, 1);
   assert.equal(x.tk.sent.length, 0);
   assert.equal(await app.store.count('pendingChats', { userId: x.user.id }), 0);
@@ -247,10 +249,10 @@ test('logging the same request twice never clashes and never throws (the bootLog
   try { assert.equal(await appendLog(broken, 'u1', { kind: 'info' }), null); } finally { console.error = q; }
 });
 
-// ---------- speed work: waiting chats in their own collection, 1 hour limit, 429 only pauses the chat checks ----------
+// ---------- speed work: waiting chats in their own collection, 30 minute limit, 429 only pauses the chat checks ----------
 const waiting = (x) => app.store.find('pendingChats', { userId: x.user.id });
 
-test('waiting chats: checked by age (5 s first, 20 s later), at most 3 per cycle, given up after 1 hour', async () => {
+test('waiting chats: checked by age (5 s first, 20 s later), at most 3 per cycle, given up after 30 minutes', async () => {
   const x = await setup('s1@example.com');
   await x.run();
   for (const id of ['p1', 'p2', 'p3', 'p4', 'p5']) x.el.addRequest(id, { buyerStarts: true });
@@ -263,10 +265,10 @@ test('waiting chats: checked by age (5 s first, 20 s later), at most 3 per cycle
   x.clock.advance(6000);
   await x.run();
   assert.equal(x.el.s.calls.filter((c) => c === 'detail').length - d0, 5 + 1); // the other 2 + one of the first (the 3 are due again)
-  x.clock.advance(3_600_000 + 1000);
+  x.clock.advance(1_800_000 + 1000);
   await x.run();
   assert.equal((await waiting(x)).length, 0);
-  assert.ok((await x.logs()).some((l) => /within 1 hour/.test(l.text || '')));
+  assert.ok((await x.logs()).some((l) => /within 30 minutes/.test(l.text || '')));
 });
 
 test('waiting chats: a 429 on a chat check pauses only the chat checks, new requests still get their offer', async () => {
@@ -288,12 +290,12 @@ test('waiting chats: a 429 on a chat check pauses only the chat checks, new requ
   assert.ok(x.el.s.calls.filter((c) => c === 'detail').length >= before); // no further chat-check storm
 });
 
-test('waiting chats saved by the old version inside botState are moved (young) or dropped (older than 1 hour)', async () => {
+test('waiting chats saved by the old version inside botState are moved (young) or dropped (older than 30 minutes)', async () => {
   const x = await setup('s3@example.com');
   await x.run();
   const n = x.clock.now();
   const mk = (id, since) => ({ req: { id, buyer: 'b', buyerStartsChat: true }, plan: { delaySeconds: 0 }, since, tries: 0, retryAt: 0 });
-  await app.store.update('botState', { userId: x.user.id }, { pendingChats: { young: mk('young', n - 60_000), old: mk('old', n - 7_200_000) } });
+  await app.store.update('botState', { userId: x.user.id }, { pendingChats: { young: mk('young', n - 60_000), old: mk('old', n - 3_600_000) } });
   await x.run();
   const rows = await waiting(x);
   assert.deepEqual(rows.map((r) => r.requestId), ['young']);
@@ -340,4 +342,15 @@ test('scheduler: the registry follows mode changes and the tick does not touch t
   assert.equal(w.status.active, live);
   w.stop(); await w.idle();
   void cycles; void orig;
+});
+
+
+test('the waiting time before a chat is 0 for a new account and for an old row that still holds the old default 3', async () => {
+  const { user } = await registerUser(app, 's7@example.com');
+  const { loadSettings } = await import('../src/services/botSettings.js');
+  assert.equal((await loadSettings(app.store, user.id)).settings.chatDelaySeconds, 0);
+  await app.store.insert('userSettings', { userId: 'old-user', value: { chatDelaySeconds: 3 } });
+  await app.store.insert('userSettings', { userId: 'own-user', value: { chatDelaySeconds: 7 } });
+  assert.equal((await loadSettings(app.store, 'old-user')).settings.chatDelaySeconds, 0);
+  assert.equal((await loadSettings(app.store, 'own-user')).settings.chatDelaySeconds, 7);
 });
