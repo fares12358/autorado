@@ -7,7 +7,7 @@
     "test/rules.test.js": "57f92a68525569c3610f56bc72a006f38cfcafc73d569c2e6141766d92956da7",
     "test/forms.test.js": "7039fb2556f213d6c2ac74a9c207643710eaa88ec16e27cd86f2865238c8a7fb",
     "test/game-forms.tests.json": "efa747a1039cc27c4d3462c0596139b6a6c2e31b5ddbd01f85647898d1478dbf",
-    "src/items-engine.js": "2166fbfac0a6de71aca21dc566a0955986683da2eb6638fe52d56492115397ae",
+    "src/items-engine.js": "d5959e94c6c33aab26ed3f9b61eed38c782272a54f3e1d0f5d00e4647500bb0a",
     "src/items-bg.js": "5156fb25a0bd99eda717074a4c6d07a11b62b45e2e074e7876269dc4255cca9f",
     "test/topups.test.js": "6609c297fc26ff25e382e8aa4fc3b58d183ea8a597ad939f6fccd33701c40f01",
     "src/importer-engine.js": "b927b25dee2675901b3775e4674d018e1d4840b151fed15949827aac63fd1f6f",

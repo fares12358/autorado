@@ -197,3 +197,11 @@ test('a 429 on a sync read rests reading for 60 s and pricing is not blocked', a
   assert.ok(v.status.readRest && v.status.readRest.until - w.clock <= 60_000 && v.status.readRest.until > w.clock);
   assert.equal(v.status.backoff, null); // the write side has no rest
 });
+
+test('the sync can run every second (1 is the lowest, 0 or less falls back to 5)', async () => {
+  const { E } = app.ctx.items;
+  assert.equal(E.mergeConfig({ listSeconds: 1 }).listSeconds, 1);
+  assert.equal(E.mergeConfig({ listSeconds: 0.2 }).listSeconds, 1);
+  assert.equal(E.mergeConfig({ listSeconds: 0 }).listSeconds, 5);
+  assert.equal(E.mergeConfig({}).listSeconds, 5);
+});
