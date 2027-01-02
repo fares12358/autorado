@@ -11,7 +11,7 @@
     maxChanges: 20,          // most price changes in one check (the price budget below is the real limit)
     readParallel: 4,         // FIXED: items whose rivals are read at the same time
     listOn: true,            // the background sync of My items / My top-ups (its own On/Off switch, apart from the pricing bot)
-    listSeconds: 5,          // how often the background sync reads the My items list (5 to 300 s; the user's setting)
+    listSeconds: 5,          // how often the background sync reads the My items list (1 to 300 s; the user's setting)
     priceGapSeconds: 210,    // fixed: 3.5 minutes between two price changes of the SAME offer (measured: 3 min got a 429 on the 4th change, 3.5 min passed 9 of 9). Not a setting.
     raise: false,            // one switch for all items: raise a price when the rivals raise (off = the bot only lowers)
     stopOnError: true,       // Live: a failed write (not 429) switches item pricing off
@@ -27,7 +27,7 @@
     c.gapSeconds = Math.max(2, Math.min(120, num(c.gapSeconds) || DEFAULTS.gapSeconds));
     c.maxChanges = Math.max(1, Math.min(500, Math.round(num(c.maxChanges) || DEFAULTS.maxChanges)));
     c.listOn = c.listOn !== false;
-    c.listSeconds = Math.max(5, Math.min(300, Math.round(num(c.listSeconds) || DEFAULTS.listSeconds))); delete c.listMinutes; // the old minutes setting is dropped
+    c.listSeconds = Math.max(1, Math.min(300, Math.round(num(c.listSeconds) || DEFAULTS.listSeconds))); delete c.listMinutes; // the old minutes setting is dropped
     delete c.cooldownMin; // removed setting: an old saved value is dropped
     // Fixed by decision (fares, 2026-12-28): 3 price changes per 10 minutes, a check every 10 minutes, 4 items read at once. Saved values are ignored.
     delete c.maxPriceChanges; delete c.priceWindowMin; c.readParallel = DEFAULTS.readParallel; 
