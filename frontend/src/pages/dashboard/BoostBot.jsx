@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BootLog } from './BootLog.jsx';
 import { Alert, Badge, Button, Card, SetRow, Switch } from '../../components/ui/index.js';
@@ -9,10 +10,20 @@ import { ago, usePolling } from '../../lib/hooks.js';
 
 const HELP = { off: 'The bot does nothing.', live: 'Sends real offers and chat messages.' };
 
-export function NumberBox({ value, onChange, unit, label, min = 0 }) {
+// A number field. With min above 0 (the check interval) it can be empty while typing, never sends 0, and snaps back into min..max when you leave it.
+export function NumberBox({ value, onChange, unit, label, min = 0, max }) {
+  const [text, setText] = useState(null); // what is typed while the field has focus
+  const fit = (n) => Math.max(min, max != null ? Math.min(max, n) : n);
+  const change = (raw) => {
+    setText(raw);
+    if (raw === '') { if (min === 0) onChange(0); return; }
+    const n = Number(raw); if (!Number.isFinite(n)) return;
+    if (n >= min && (max == null || n <= max)) onChange(n);
+  };
   return (
     <span className="inline-flex items-center gap-2">
-      <input type="number" min={min} aria-label={label} value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? 0 : Math.max(min, Number(e.target.value)))}
+      <input type="number" min={min} max={max} aria-label={label} value={text ?? value ?? ''} onChange={(e) => change(e.target.value)}
+        onBlur={() => { if (text !== null) { const n = Number(text); const f = text === '' || !Number.isFinite(n) ? (min === 0 ? 0 : fit(Number(value) || min)) : fit(Math.round(n)); onChange(f); setText(null); } }}
         className="min-h-10 w-24 rounded-lg border border-line bg-surface px-3 py-2 text-tx focus:border-acc-t" />
       {unit && <span className="text-sm text-mut">{unit}</span>}
     </span>
@@ -60,7 +71,7 @@ export default function BoostBot() {
       </div>
       {tab === 'logs' ? <BootLog /> : <>
       <Card title="How the bot runs">
-        <SetRow title="Check for new requests every"><NumberBox label="Seconds" unit="seconds" min={1} value={S.pollSeconds} onChange={(v) => bot.set('pollSeconds', v)} /></SetRow>
+        <SetRow title="Check for new requests every" help="1 second to 5 minutes (1 to 300 seconds)."><NumberBox label="Seconds" unit="seconds" min={1} max={300} value={S.pollSeconds} onChange={(v) => bot.set('pollSeconds', v)} /></SetRow>
         <SetRow title="Most offers per hour" help="Empty or 0 means no limit."><NumberBox label="Offers per hour" unit="offers" value={S.maxOffersPerHour} onChange={(v) => bot.set('maxOffersPerHour', v)} /></SetRow>
         <SetRow title="Most offers per day" help="Empty or 0 means no limit."><NumberBox label="Offers per day" unit="offers" value={S.maxOffersPerDay} onChange={(v) => bot.set('maxOffersPerDay', v)} /></SetRow>
         <SetRow title="Turn off when Eldorado refuses an offer" help="Recommended. You see the reason on Home."><Switch label="Stop on error" on={S.stopOnError} onChange={(v) => bot.set('stopOnError', v)} /></SetRow>
