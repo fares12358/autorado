@@ -38,6 +38,8 @@ Needs from fares: review. Later in this phase's follow-up: Atlas connection stri
 
 ## Phase 2. Core port, golden tests, real Eldorado client
 
+Status: built (see the pull request). The items and top-ups rule files are copied in their own phases (8 and 9), with their tests.
+
 Goal: the pricing decisions are provably the same as the extension's.
 
 Deliverables: copy `rules.js`, `forms.js` (and items/top-ups rule files) unchanged into `backend/src/core` with a hash check; copy the extension tests; build the golden corpus (all 5 form games, LoL Rank/Net Wins/Custom, WoW, regions, overrides, blocked buyers, empty prices); real Eldorado client for token, store-name read, boost reads (read-only).
@@ -66,7 +68,11 @@ Tests: Dry then Live on fares's own account with the test-buyer filter; kill the
 
 Go / no-go: 0 duplicates and 0 wrong prices. Needs from fares: his account, test buyer, his word before Live.
 
+Status: built and tested with a fake Eldorado and a fake TalkJS (see `docs/run-and-deploy.md`, "The boost engine"). Off unless `WORKER=on` and `ELDORADO_MODE=real`. Not yet run against the real Eldorado: that is phase 6.
+
 ## Phase 5. Website port (the longest)
+
+Status: in progress, done before phase 4 on fares's choice. The full list of pages and controls, with what is done, is in `docs/phase5-ui-inventory.md`.
 
 Goal: every page of the extension has its twin on the site.
 

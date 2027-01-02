@@ -1,5 +1,6 @@
 // Register, login and password reset for users and admins.
 import bcrypt from 'bcryptjs';
+import { logEvent, userBy } from './accountLog.js';
 import { issueOtp, checkOtp } from '../lib/otp.js';
 import { revokeAll } from '../lib/session.js';
 import { HttpError, unauthorized, forbidden } from '../lib/http.js';
@@ -47,6 +48,7 @@ export async function verifyRegistration(ctx, email, code) {
     trialEndsAt: new Date(Date.now() + d.trialDays * 86400000),
     subscriptionEndsAt: null,
   });
+  await logEvent(ctx.store, { userId: user.id, action: 'account.registered', summary: `Registered and confirmed the email. Free trial of ${d.trialDays} days started.`, by: userBy(user) });
   return user.id;
 }
 
@@ -76,4 +78,13 @@ export async function reset(ctx, realm, { email, code, password }) {
   await checkOtp(ctx, email, `reset:${realm}`, code);
   await ctx.store.update(coll(realm), { id: acct.id }, { passwordHash: await hashPw(ctx, password) });
   await revokeAll(ctx.store, realm, acct.id); // every device signs in again
+}
+
+// Signed-in user changes their own password. Other devices are signed out by the caller.
+export async function changePassword(ctx, user, current, next) {
+  const acct = await ctx.store.findOne('users', { id: user.id });
+  if (!(await bcrypt.compare(current, acct.passwordHash))) throw new HttpError(400, 'wrong_password');
+  if (current === next) throw new HttpError(400, 'same_password');
+  await ctx.store.update('users', { id: user.id }, { passwordHash: await hashPw(ctx, next) });
+  await logEvent(ctx.store, { userId: user.id, action: 'security.password', summary: 'Password changed by the user', by: userBy(user) });
 }

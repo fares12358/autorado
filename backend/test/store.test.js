@@ -46,9 +46,27 @@ test('credentials envelope: round trip, tamper and wrong key fail, no plaintext'
   assert.deepEqual(decryptJson(ring, enc), { clientId: 'id-1', clientSecret: 'sec-1' });
   const other = loadKeyRing({ credentialsKey: Buffer.alloc(32, 2).toString('base64') });
   assert.throws(() => decryptJson(other, enc));
-  const tampered = structuredClone(enc);
-  tampered.body.ct = Buffer.from('x' + Buffer.from(tampered.body.ct, 'base64').toString('latin1').slice(1), 'latin1').toString('base64');
-  assert.throws(() => decryptJson(ring, tampered));
+  // Flip one bit of each part (iv, tag, ciphertext) of both boxes. Always a real change, so it must always fail.
+  for (const box of ['body', 'wrapped']) {
+    for (const part of ['iv', 'tag', 'ct']) {
+      const tampered = structuredClone(enc);
+      const bytes = Buffer.from(tampered[box][part], 'base64');
+      bytes[0] ^= 1;
+      tampered[box][part] = bytes.toString('base64');
+      assert.throws(() => decryptJson(ring, tampered), undefined, `${box}.${part} changed`);
+    }
+  }
   assert.notEqual(JSON.stringify(encryptJson(ring, { a: 1 })), JSON.stringify(encryptJson(ring, { a: 1 }))); // fresh keys and IVs
   assert.throws(() => loadKeyRing({ credentialsKey: 'c2hvcnQ=' }));
+});
+
+test('find/findOne with fields returns only those fields (and the id); dotted paths work', async () => {
+  const { createMemoryStore } = await import('../src/store/memory.js');
+  const s = createMemoryStore();
+  await s.insert('things', { userId: 'u', big: 'x'.repeat(50), value: { mode: 'live', other: 1 } });
+  const [row] = await s.find('things', {}, { fields: ['userId', 'value.mode'] });
+  assert.deepEqual(Object.keys(row).sort(), ['id', 'userId', 'value']);
+  assert.deepEqual(row.value, { mode: 'live' });
+  const one = await s.findOne('things', { userId: 'u' }, { fields: ['userId'] });
+  assert.equal(one.big, undefined);
 });

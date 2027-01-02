@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { FiEye, FiEyeOff } from 'react-icons/fi';
+import { Switch } from './Switch.jsx';
 
 export function Field({ label, hint, error, children }) {
   return (
@@ -39,11 +40,20 @@ export function PasswordInput({ label, hint, error, ...rest }) {
   );
 }
 
+// The one checkbox of the site: a gold square with a tick, same look in every browser.
+export function Checkbox({ checked, onChange, label, className = '', ...rest }) {
+  return (
+    <input type="checkbox" aria-label={label} checked={checked} onChange={(e) => onChange(e.target.checked, e)}
+      className={`size-5 shrink-0 cursor-pointer cb appearance-none rounded-md border-[1.5px] border-line bg-surface bg-center bg-no-repeat transition checked:border-acc checked:bg-acc hover:border-tx/50 disabled:cursor-not-allowed disabled:opacity-50 ${className}`} {...rest} />
+  );
+}
+
+// An on/off choice as a switch (label on the left, switch on the right). Same props as before: checked, onChange(value), label.
 export function Toggle({ checked, onChange, label }) {
   return (
-    <label className="flex items-center gap-2 cursor-pointer">
-      <input type="checkbox" className="size-4 accent-acc" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <div className="flex items-center justify-between gap-3">
       <span>{label}</span>
-    </label>
+      <Switch on={!!checked} onChange={onChange} label={typeof label === 'string' ? label : undefined} />
+    </div>
   );
 }

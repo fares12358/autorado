@@ -1,29 +1,47 @@
 # Nginx and SSL run on the host. These containers listen on 127.0.0.1 only.
-#   host Nginx: autorado.fares-dev.tech      -> 127.0.0.1:8080 (web)
-#               api.autorado.fares-dev.tech  -> 127.0.0.1:4000 (api)
-# MongoDB is Atlas (MONGODB_URI in .env), so there is no database container.
+#   host Nginx: autorado.fares-dev.tech      -> 127.0.0.1:${WEB_PORT} (web, default 8080)
+#               api.autorado.fares-dev.tech  -> 127.0.0.1:${API_PORT} (api, default 4000)
+# If a port is already used by another project on the VPS, set API_PORT / WEB_PORT in .env
+# and use the same numbers in the Nginx file. MongoDB is Atlas (no database container).
 services:
   api:
     build: ./backend
+    image: autorado-api:latest
     restart: unless-stopped
     env_file: .env
     environment:
       NODE_ENV: production
       CREDENTIALS_KEY_FILE: /run/secrets/credentials_key
     secrets: [credentials_key]
-    ports: ["127.0.0.1:4000:4000"]
+    ports: ["127.0.0.1:${API_PORT:-4000}:4000"]
     read_only: true
+    tmpfs: ["/tmp:size=16m"]
+    volumes: ["uploads:/app/uploads"] # chat pictures; survives rebuilds
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     stop_grace_period: 30s
+    mem_limit: 640m
+    cpus: 0.8
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
 
   web:
     build:
       context: ./frontend
       args:
         VITE_API_URL: ${VITE_API_URL:-}
+    image: autorado-web:latest
     restart: unless-stopped
-    ports: ["127.0.0.1:8080:80"]
+    ports: ["127.0.0.1:${WEB_PORT:-8080}:80"]
+    mem_limit: 64m
+    cpus: 0.2
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
+
+volumes:
+  uploads:
 
 secrets:
   credentials_key:

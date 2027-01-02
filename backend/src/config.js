@@ -1,5 +1,5 @@
 // Reads and checks the environment once. Nothing else reads process.env.
-const bool = (v, d = false) => (v === undefined || v === '' ? d : ['1', 'true', 'yes'].includes(String(v).toLowerCase()));
+const bool = (v, d = false) => (v === undefined || v === '' ? d : ['1', 'true', 'yes', 'on'].includes(String(v).toLowerCase()));
 const int = (v, d) => (v === undefined || v === '' ? d : Number.parseInt(v, 10));
 
 export function loadConfig(env = process.env) {
@@ -22,7 +22,14 @@ export function loadConfig(env = process.env) {
     accessMinutes: int(env.ACCESS_MINUTES, 15),
     refreshDays: int(env.REFRESH_DAYS, 30),
     defaultTrialDays: int(env.DEFAULT_TRIAL_DAYS, 7),
-    eldoradoMode: env.ELDORADO_MODE || 'off', // off | fake (real client comes in phase 2)
+    eldoradoMode: env.ELDORADO_MODE || 'off', // off | fake (dev only) | real
+    workerOn: bool(env.WORKER, false), // the boost engine runs only when this is on AND eldoradoMode is real
+    boostTrace: bool(env.BOOST_TRACE, false), // measure how long each step of the boost bot takes (no behaviour change)
+    eldoradoBase: env.ELDORADO_BASE || 'https://www.eldorado.gg',
+    // One Telegram bot for the whole service. Users only enter their own chat id.
+    telegramToken: (env.TELEGRAM_BOT_TOKEN || '').trim(),
+    telegramBotName: (env.TELEGRAM_BOT_USERNAME || '').trim().replace(/^@/, ''),
+    telegramWebhookSecret: (env.TELEGRAM_WEBHOOK_SECRET || '').trim(), // checked on the bot's webhook calls
     smtp: {
       host: env.SMTP_HOST || 'smtp.gmail.com',
       port: int(env.SMTP_PORT, 465),

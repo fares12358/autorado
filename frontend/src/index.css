@@ -45,3 +45,26 @@ html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--tx); font: 400 15px/1.5 var(--font-body); -webkit-font-smoothing: antialiased; }
 h1, h2, h3 { font-family: var(--font-ui); font-weight: 800; margin: 0; }
 :focus-visible { outline: 2px solid var(--acc-t); outline-offset: 2px; }
+
+/* Landing page: the logo as a square turning on its X and Z axes, faint, behind the text. */
+.lp-stage { perspective: 1400px; }
+.lp-turn { transform-style: preserve-3d; animation: lp-turn 36s linear infinite; }
+.lp-layer { position: absolute; inset: 0; backface-visibility: visible; }
+@keyframes lp-turn {
+  0%   { transform: rotateX(52deg) rotateZ(0deg); }
+  50%  { transform: rotateX(74deg) rotateZ(180deg); }
+  100% { transform: rotateX(52deg) rotateZ(360deg); }
+}
+@media (prefers-reduced-motion: reduce) { .lp-turn { animation: none; transform: rotateX(60deg) rotateZ(30deg); } }
+
+/* Smooth jump to a section (menu and anchor links). Off for people who asked for less motion. */
+html { scroll-behavior: smooth; }
+section[id] { scroll-margin-top: 1rem; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* The tick inside the site checkbox (see Checkbox in components/ui/Field.jsx). */
+input.cb:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%230a0a0a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-size: 80%; }
+
+/* Scrollable but without a visible scrollbar (chat list, messages, message box). */
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

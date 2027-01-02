@@ -18,37 +18,74 @@ You also need:
 
 ## 2. Run on your PC without Docker
 
-Windows PowerShell, from the repo folder:
+The API reads `backend/.env` (gitignored) when you run it from the `backend` folder. The root `.env` is only for Docker on the server.
 
 ```
 git clone https://github.com/fares12358/autorado.git
 cd autorado
 git config core.hooksPath .githooks
 cd backend ; npm ci
-$env:ADMIN_EMAIL="you@example.com" ; $env:ADMIN_PASSWORD="a-long-password" ; $env:ELDORADO_MODE="fake"
+copy .env.example .env        # then edit backend\.env, see (a) or (b) below
 npm run dev
 ```
 
-In a second terminal:
+In a second terminal: `cd autorado\frontend ; npm ci ; npm run dev`, then open http://localhost:5173 (admin login at `/admin/login`).
+
+**(a) Local, no Atlas, no Gmail** (data stays in memory and is lost on restart; email codes are printed in the API terminal):
 
 ```
-cd autorado\frontend ; npm ci ; npm run dev
+ELDORADO_MODE=fake
+ADMIN_EMAIL=you@example.com
+ADMIN_PASSWORD=a-long-password
 ```
 
-Open http://localhost:5173. No `.env` is needed: without `MONGODB_URI` the API keeps data in memory (lost on restart) and prints the email codes in the API terminal instead of sending mail.
+Leave every other line blank.
 
-To test with Atlas and real mail on your PC, create `.env` in the repo root from `.env.example` (fill `MONGODB_URI`, `SMTP_USER`, `SMTP_PASS`, `JWT_SECRET`, `CREDENTIALS_KEY`), then from `backend`:
+**(b) Local with Atlas and Gmail:**
 
 ```
-node --env-file=../.env src/server.js
-node --env-file=../.env scripts/seed-admin.js      # needs ADMIN_EMAIL and ADMIN_PASSWORD set as above
+MONGODB_URI=<the Atlas string, it starts with mongodb+srv://>
+MONGODB_DB=autorado_dev
+JWT_SECRET=<generated, see below>
+CREDENTIALS_KEY=<generated, see below>
+SMTP_USER=yourname@gmail.com
+SMTP_PASS=<16-character app password>
+ELDORADO_MODE=fake
+ADMIN_EMAIL=you@example.com
+ADMIN_PASSWORD=a-long-password
 ```
 
-Checks: `npm test` in `backend` (26 tests), `node scripts/check-secrets.js` in the repo root.
+Use a different database name than production (`autorado_dev`). Your PC's IP must be in the Atlas Network Access list. With Atlas the admin is not created at start: run `npm run seed:admin` once (from `backend`).
+
+**Generate the secrets on Windows PowerShell** (works the same on any system with Node):
+
+```
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"   # JWT_SECRET
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"      # CREDENTIALS_KEY
+```
+
+Checks: `npm test` in `backend` (26 tests), `node scripts/check-secrets.js` in the repo root. Never commit a `.env` file; the secret check fails if you try.
+
+## 2b. Phase 2 checks (local, read-only)
+
+**Pricing proof.** `npm test` in `backend` now also checks that `backend/core` (the extension's `rules.js` and `forms.js`) is unchanged, runs the extension's own tests on it, and compares 1279 generated requests with the output the original extension gave: 0 differences, also under three time zones. See `backend/core/README.md`.
+
+**Store-name read with your own keys** (one token call and one read, nothing is created or sent):
+
+```
+cd backend
+node scripts/eldorado-store-name-check.js
+```
+
+Type the client ID and the secret (the secret is hidden). Send back the lines it prints; they contain no keys. Result already known (checked on a real account): the token has no name, and `GET /api/users/me` gives it in `username`. The server uses that.
+
+To use the real Eldorado in the Setup page locally, set `ELDORADO_MODE=real` in `backend/.env` (instead of `fake`). Setup then needs real keys, reads the store name from Eldorado and applies the one-store-per-account rule. The bot still sends nothing (the worker is phase 4).
 
 ## 3. Deploy on the VPS (checklist)
 
-Do one step at a time. `$` lines run on the VPS.
+The full step-by-step guide is `docs/deploy-vps.md`; use that one. The list below is the older short version.
+
+Do one step at a time. `$` lines run on the VPS. (On the server the root `.env` is used by Docker, not `backend/.env`.)
 
 - [ ] **DNS:** `autorado.fares-dev.tech` and `api.autorado.fares-dev.tech` both point to the VPS IP (`nslookup` from your PC).
 - [ ] **Atlas:** Network Access has the VPS IP.
@@ -72,3 +109,48 @@ Do one step at a time. `$` lines run on the VPS.
 - [ ] **Update later:** `$ git pull && docker compose up -d --build`.
 
 If the site loads but login says "Cannot reach the server": `VITE_API_URL` was blank or wrong when the web image was built. Fix `.env`, then `docker compose build --no-cache web && docker compose up -d`.
+
+
+## Telegram and Discord alerts
+
+- Discord needs nothing on the server. Each user pastes their own webhook link on the Alerts page.
+- Telegram uses one bot for everybody. Local test: create a bot with @BotFather, put its token in `TELEGRAM_BOT_TOKEN` and its name (without the @) in `TELEGRAM_BOT_USERNAME` in `backend/.env`. Then a user can paste their chat id on the Alerts page and press "Send test message". (Without the webhook below, the user finds their chat id another way, for example from @userinfobot.)
+- The bot answers `/start` with the chat id only when Telegram can reach the API over HTTPS. That is a deploy step, for later: set `TELEGRAM_WEBHOOK_SECRET` to a random string, then tell Telegram once: `https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://<api domain>/api/telegram/webhook&secret_token=<the same secret>`. Never put the token in git.
+
+## The boost engine (phase 4)
+
+What it does: for every account whose bot is **Live**, the server looks at new boosting requests every few seconds (the account's "check every" setting), decides with the same rules as the Chrome extension, sends the offer, opens the chat and sends the chat message (and picture). It uses only the user's Eldorado client id and secret.
+
+Safety rules built in:
+- **Claim before send.** Before an offer or a chat message is sent, a claim row is written (unique per account and request). A crash or a second server can never send the same thing twice. If a crash happens in the middle of a send, that request is never sent again.
+- **First look and going Live again only mark what is open as seen.** Only requests that arrive after that get answered (unless "Requests already open at start" is on).
+- **429 or 403 from Eldorado:** nothing is lost. The account waits 60 s, the event shows on the Activity and admin Limits pages, then the request is tried again (at most 5 times).
+- **Any other error on the offer:** the bot goes Off by itself (if "stop on error" is on), the error is logged and a Telegram/Discord note is sent. That request is not sent again.
+- **Chat:** if the buyer must start the chat, the server never opens it; it waits (up to 2 days) until the buyer opens it. A failed chat is retried 3 times, 60 s apart. The offer stays sent.
+- The bot also goes Off if the access ended, the account is blocked, the keys are rejected, or the store is not approved.
+- **Admin kill switch** on the admin Overview page stops every bot at once.
+
+Turn it on (local, on your own account first):
+1. In `backend/.env` set `ELDORADO_MODE=real` and `WORKER=on`.
+2. Start the server. You should see `[worker] boost engine started`.
+3. On the website: add your keys on Setup, set a **Test buyer** in Boost bot (so only that buyer is answered), set your prices, switch the bot to **Live**.
+4. Watch Boost bot, Logs and Activity.
+
+Not tested against the real Eldorado by this build: everything above was tested with a fake Eldorado and a fake TalkJS. The offer and chat calls use the same endpoints you already tested with the scripts. The picture send (TalkJS `uploadImage`) was never tested live.
+
+## Item and top-up auto pricing
+
+The server runs the extension's own pricing engine (`backend/core/src/items-engine.js` and `items-bg.js`, copied unchanged and checked by `test/core.test.js`).
+Each account has one `itemData` document that plays the role of the extension's storage. Pages: **My items** and **My top-ups** (Auto pricing, Settings, Logs tabs).
+Routes: `/api/me/pricing/:kind` (`items` or `topups`): GET, PUT `/config`, PUT `/mode`, POST `/refresh`, POST `/op`, DELETE `/log`.
+It needs the admin permission `items` or `topups` and valid access. It runs only with `WORKER=on` and `ELDORADO_MODE=real`, and the admin kill switch also stops it.
+Tests use a fake Eldorado; nothing real is called.
+
+## Item importer
+
+Copies another seller's public items into your store. The reading, checks, queue, 20 s spacing and daily cap are the extension's own code
+(`backend/core/src/importer-engine.js` and `importer-bg.js`, unchanged, same golden test). Calls go to Eldorado with the account's seller token only.
+Page: **Item importer** (menu shows it when the admin turns on the Importer permission; admin can set "most items per day", 1 to 1000, default 100).
+Routes: `/api/me/importer` (state), `/queue`, `/read`, `/prepare`, `/libraries`, `/own`, `/publish`, `/control`.
+The first real upload must be one item with quantity 1 that the person confirms. Pictures are the copied ones already on Eldorado; uploading your own picture is not available on the server (picture URL-only, as agreed).
+Not yet proven on real Eldorado: publishing with the seller token alone (to be tested after deploy). Tests use a fake Eldorado.
