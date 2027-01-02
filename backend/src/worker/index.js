@@ -60,7 +60,7 @@ export function startWorker(ctx, deps, { tickMs = 500, scanMs = 5000, registryMs
       const settings = sum.settings || (await boost.settingsFor(userId));
       await boost.recordRun(user, sum, settings.mode === 'live');
       tr.mark('record_run');
-      every = Math.max(1, Number(settings.pollSeconds) || 5);
+      every = Math.max(1, Math.min(300, Number(settings.pollSeconds) || 5));
     } catch (e) {
       console.error('[worker] cycle failed:', e?.message);
       every = 10;

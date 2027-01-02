@@ -22,7 +22,10 @@ export async function loadSettings(store, userId) {
   return { settings, updatedAt: row ? row.updatedAt : null };
 }
 
+// The check interval is 1 second to 5 minutes; 0, empty or text become the default of 5 (the worker never polls faster than every second).
+export const clampPoll = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 1 ? Math.min(300, n) : n > 300 ? 300 : 5; };
 async function write(store, userId, value) {
+  value.pollSeconds = clampPoll(value.pollSeconds);
   const row = await store.findOne('userSettings', { userId });
   const updatedAt = new Date();
   if (row) await store.update('userSettings', { id: row.id }, { value, updatedAt });

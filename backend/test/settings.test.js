@@ -180,3 +180,8 @@ test('admin saves per-area game lists', async () => {
   assert.deepEqual(r.body.user.permissions.gamesItems, ['*']);
   assert.deepEqual(r.body.user.permissions.gamesBoost, ['17']);
 });
+
+test('the check interval is 1 to 300 seconds; 0, empty or text become 5, more than 300 becomes 300', async () => {
+  const { clampPoll } = await import('../src/services/botSettings.js');
+  assert.deepEqual([1, 300, 45, 0, -3, '', null, 'x', 301, 9999, 1.4].map(clampPoll), [1, 300, 45, 5, 5, 5, 5, 5, 300, 300, 1]);
+});
