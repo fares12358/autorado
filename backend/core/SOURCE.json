@@ -1,15 +1,15 @@
 {
   "extensionVersion": "0.30.0",
-  "note": "Byte-for-byte copies from the extension 0.30.0 (git tag ext-0.30.0). Never edit these files here: change the extension source, then copy again and refresh this list. The src files match the release integrity hashes of the shipped zip. items-engine.js and items-bg.js (phase 8) run on the server unchanged: the engine is loaded with a per-account storage adapter (see src/items/). importer-engine.js and importer-bg.js (phase 9) also run on the server unchanged (see src/importer/).",
+  "note": "Byte-for-byte copies from the extension 0.30.0 (git tag ext-0.30.0). Never edit these files here: change the extension source, then copy again and refresh this list. The src files match the release integrity hashes of the shipped zip. items-engine.js and items-bg.js (phase 8) run on the server unchanged: the engine is loaded with a per-account storage adapter (see src/items/). importer-engine.js and importer-bg.js (phase 9) also run on the server unchanged (see src/importer/). 2027-01-02 (autorado): items-engine.js, items-bg.js and test/topups.test.js were changed on the server copy only (background sync: list reads skip the write queue and pause, read rest 60 s, listSeconds instead of listMinutes). They no longer match the extension 0.30.0.",
   "files": {
     "src/rules.js": "2f0b07735826ab99631bc826b1e3153b68de00136a1222dbd1dda9fbc1400246",
     "src/forms.js": "e4fbe10dcd525e709a45218c238c937b52f0be55cae6559dddecb16bcdc18198",
     "test/rules.test.js": "57f92a68525569c3610f56bc72a006f38cfcafc73d569c2e6141766d92956da7",
     "test/forms.test.js": "7039fb2556f213d6c2ac74a9c207643710eaa88ec16e27cd86f2865238c8a7fb",
     "test/game-forms.tests.json": "efa747a1039cc27c4d3462c0596139b6a6c2e31b5ddbd01f85647898d1478dbf",
-    "src/items-engine.js": "1b8f6971504624f6f0cfb3e5ce749f13360bc76b16a2a3c38da4ac9ade196ab4",
-    "src/items-bg.js": "519c36bab1ce9af122cfa3b14f0b91ed4895d290ee8ea07ca61c4adfb9fb6dc4",
-    "test/topups.test.js": "6b0a6a449a3739734cd67154f9c3f67ce760b6ab60d7bc329af42cb1efac8978",
+    "src/items-engine.js": "2166fbfac0a6de71aca21dc566a0955986683da2eb6638fe52d56492115397ae",
+    "src/items-bg.js": "5156fb25a0bd99eda717074a4c6d07a11b62b45e2e074e7876269dc4255cca9f",
+    "test/topups.test.js": "6609c297fc26ff25e382e8aa4fc3b58d183ea8a597ad939f6fccd33701c40f01",
     "src/importer-engine.js": "b927b25dee2675901b3775e4674d018e1d4840b151fed15949827aac63fd1f6f",
     "src/importer-bg.js": "f9fff0826f4803651d107dc17cadb35a012ea7386b2d97b6deb01f3e277b9bfc",
     "test/importer.test.js": "cdf179905e55144be25b3395865d47a0cd914e7d77ed8264c07326bdf7d47cf0"

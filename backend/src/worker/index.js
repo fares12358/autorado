@@ -81,6 +81,13 @@ export function startWorker(ctx, deps, { tickMs = 500, scanMs = 5000, registryMs
     }).catch((e) => console.error('[worker] scan failed:', e?.message)).finally(() => { scanning = false; });
   };
 
+  // The sync of My items / My top-ups has its own loop (every second it starts the accounts that are due) and never waits for the scan above.
+  let syncing = false;
+  const sync = () => {
+    if (syncing) return; syncing = true;
+    items.syncDue().catch((e) => console.error('[worker] sync failed:', e?.message)).finally(() => { syncing = false; });
+  };
+
   const tick = () => tr.scope('tick', {}, async () => {
     tr.every('tick');
     status.lastTickAt = now();
@@ -90,6 +97,7 @@ export function startWorker(ctx, deps, { tickMs = 500, scanMs = 5000, registryMs
     if (dirty || now() - registryAt >= registryMs) { dirty = false; await refreshRegistry(); }
     tr.mark('registry');
     scan();
+    sync();
     const ids = [...new Set([...live, ...open])];
     status.active = live.length;
     for (const id of ids) {
@@ -101,5 +109,5 @@ export function startWorker(ctx, deps, { tickMs = 500, scanMs = 5000, registryMs
 
   const loop = async () => { try { await tick(); } catch (e) { console.error('[worker] tick failed:', e?.message); } timer = setTimeout(loop, tickMs); };
   loop();
-  return { status, tick, stop: () => { clearTimeout(timer); changes.off('changed', onChange); status.running = false; }, idle: async () => { while (running.size || scanning) await new Promise((r) => setTimeout(r, 5)); await boost.idle(); }, boost };
+  return { status, tick, stop: () => { clearTimeout(timer); changes.off('changed', onChange); status.running = false; }, idle: async () => { while (running.size || scanning || syncing) await new Promise((r) => setTimeout(r, 5)); await boost.idle(); }, boost };
 }

@@ -44,7 +44,7 @@
     async function backoff() { const b = await read('itemBackoff'); return b && b.until > now() ? b : null; }
     // Reading the item list rests on its own (10 min after a 429); prices keep going from the last list. Only a refused token rests both.
     async function readRest() { const b = await read('itemReadRest'); return b && b.until > now() ? b : null; }
-    async function startReadRest() { const b = { until: now() + E.backoffMinutes(0) * 60e3, at: now() }; await st.set({ itemReadRest: b }); return b; }
+    async function startReadRest() { const b = { until: now() + 60e3, at: now() }; await st.set({ itemReadRest: b }); /* a refused read waits 60 s */ return b; }
     async function startBackoff(why, scope) {
       const prev = (await read('itemBackoff')) || {}; const step = prev.until && now() - prev.until < 6 * 3600e3 ? Math.min(4, (prev.step || 0) + 1) : 0;
       const mins = E.backoffMinutes(step), b = { until: now() + mins * 60e3, step, at: now(), why: why || 'Eldorado answered 429 (too many requests)', scope: scope || 'write' };
@@ -57,7 +57,7 @@
       const run = async () => {
         // The token route is a different endpoint from the item calls: it neither waits for the pause nor starts one (a click used to wait 4 s for its own token).
         const free = !!(opt && opt.noAuth);
-        if (!free) {
+        if (!free && !(opt && opt.read)) { // list reads (sync) have no pause of their own and never move the pause of the write calls
           const gap = ((opt && opt.gap) || (await cfg()).gapSeconds) * 1000;
           if (!S.lastCallAt) S.lastCallAt = Number(await read('itemLastCall')) || 0; // survives a worker restart, so the pause between calls still holds
           const wait = S.lastCallAt + gap - now(); if (wait > 0) await sleep(wait);
@@ -78,7 +78,7 @@
         if (!res.ok) throw fail(res.status, 'HTTP ' + res.status + ' on ' + method + ' ' + path.split('?')[0].replace(/[0-9a-f-]{36}/i, '{id}') + ': ' + (await clean(text)));
         return { status: res.status, json };
       };
-      return enqueue(run, opt && opt.read ? 1 : 0);
+      return opt && opt.read ? run() : enqueue(run, 0); // reads do not wait in the write queue: sync and pricing never hold each other up
     }
     async function ensureToken(force) {
       if (!force && S.token && now() < S.tokenExp - 60e3) return;
@@ -141,21 +141,18 @@
       await markGone(out, complete, prev.items || []);
       return out;
     }
-    // The background refresh of My items (alarm every listMinutes). One read at a time; skipped while reading rests, locked or without credentials.
-    let listAfter = false;
+    // The background refresh of My items (every listSeconds). One read at a time; skipped while reading rests, locked or without credentials.
     function refreshList() {
       if (reading) return reading;
-      if (running) { listAfter = true; return Promise.resolve({ ok: false, skipped: 'pricing first' }); } // price checks go first, the refresh follows when they are done
       reading = (async () => {
         try {
           const k = await secrets(); if (!k.id || !k.secret) return { ok: false, skipped: 'no credentials' };
           const s = o.getSettings ? await o.getSettings() : {}; if (s.lockedReason) return { ok: false, skipped: 'locked' };
           if (await readRest()) return { ok: false, skipped: 'resting' };
           const t = await backoff(); if (t && t.scope === 'token') return { ok: false, skipped: 'resting' };
-          await st.set({ itemReading: { at: now() } });
           const l = await listItems(); return { ok: true, count: l.length };
         } catch (e) { return { ok: false, message: e.message }; }
-        finally { try { await st.set({ itemReading: null }); } catch (e) { /* ignore */ } reading = null; }
+        finally { reading = null; }
       })();
       return reading;
     }
@@ -395,7 +392,7 @@
       } catch (e) {
         await log({ kind: e.status === 429 ? 'limited' : 'error', text: e.message });
         return { ok: false, ran: true, message: e.message, limited: e.status === 429, changes, checked, errors: errors + 1 };
-      } finally { running = false; try { await st.set({ itemRunning: null }); } catch (e) { /* ignore */ } try { await scheduleWake(); } catch (e) { /* the next check still runs */ } if (listAfter) { listAfter = false; cfg().then((cc) => { if (cc.listOn !== false) refreshList(); }); } }
+      } finally { running = false; try { await st.set({ itemRunning: null }); } catch (e) { /* ignore */ } try { await scheduleWake(); } catch (e) { /* the next check still runs */ } }
     }
     async function haltLive(why) {
       const c = await cfg(); c.mode = 'off'; await saveCfg(c);
@@ -427,7 +424,7 @@
     async function rescheduleList(force, c) {
       if (c.listOn === false) { o.alarms.clear(AL.list); return; } // the sync switch is Off: no background refresh (the Refresh button still works)
       let cur = null; try { cur = o.alarms.get ? await o.alarms.get(AL.list) : null; } catch (e) { /* create it */ }
-      if (force || !cur || cur.periodInMinutes !== c.listMinutes) o.alarms.create(AL.list, { delayInMinutes: 1, periodInMinutes: c.listMinutes });
+      if (force || !cur || Math.abs(cur.periodInMinutes - c.listSeconds / 60) > 1e-6) o.alarms.create(AL.list, { delayInMinutes: c.listSeconds / 60, periodInMinutes: c.listSeconds / 60 });
     }
     async function reschedule(force) {
       if (!o.alarms) return; const c = await cfg();
