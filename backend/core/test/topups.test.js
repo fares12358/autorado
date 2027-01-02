@@ -78,7 +78,7 @@ await t('the top-up offer gets a readable title and the pack, region and game fo
     const [a, b] = await Promise.all([w.bg.cycle(true), w.items.cycle(true)]); assert.ok(a.ok && b.ok, JSON.stringify([a, b]));
     assert.ok(w.store.topupRuntime[TID] && !w.store.topupRuntime[IID] && w.store.itemRuntime[IID] && !w.store.itemRuntime[TID], 'runtime apart');
     assert.strictEqual(w.calls.filter((c) => c.p === '/api/authentication/seller/token').length, 1, 'one shared token');
-    const seller = w.calls.filter((c) => c.p.startsWith('/api/v1/') && /\/me\/offers/.test(c.p)).map((c) => c.at);
+    const seller = w.calls.filter((c) => c.m !== 'GET' && c.p.startsWith('/api/v1/') && /\/me\/offers/.test(c.p)).map((c) => c.at); // list reads (sync) have no pause; the writes keep it
     for (let i = 1; i < seller.length; i++) assert.ok(seller[i] - seller[i - 1] >= 4000, 'seller calls are at least 4 s apart: ' + seller.join(','));
   });
   await t('the admin switch "topups" decides for the top-ups bot only', async () => {

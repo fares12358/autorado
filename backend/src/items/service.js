@@ -22,7 +22,7 @@ export function createItemsService(ctx, { fetchImpl, fetchGiven = !!fetchImpl, n
   const doFetch = fetchImpl || ((...a) => fetch(...a));
   // The extension code reads at most 10 pages (500 items) of "my offers" and then calls the list incomplete. Here the first page request
   // is answered with ALL pages joined into one (totalPages 1), so any number of items is read. The code itself stays unchanged.
-  const MY_LIST = /\/api\/v1\/(item-management|predefined-offer-management)\/me\/offers\?/, MAX_PAGES = 400, PAGE_GAP_MS = 250;
+  const MY_LIST = /\/api\/v1\/(item-management|predefined-offer-management)\/me\/offers\?/, MAX_PAGES = 400;
   const answer = (status, text) => ({ status, ok: status >= 200 && status < 300, text: async () => text });
   // "Cheapest" pricing: the same other-sellers list, but sorted by price (the site's "Cheapest first"). Recommended is the site's default order.
   const OTHERS = /\/api\/v1\/item-management\/offers\/[^/?]+\/product\?|\/api\/v1\/predefined-offer-management\/offers\?.*category=TopUp/;
@@ -48,7 +48,6 @@ export function createItemsService(ctx, { fetchImpl, fetchGiven = !!fetchImpl, n
     if (total <= 1 || Array.isArray(j)) return kind === 'topups' ? answer(first.status, JSON.stringify(withPictures(kind, j, key))) : answer(first.status, text);
     const all = [...(j[key] || [])];
     for (let page = 2; page <= total; page++) {
-      await sleep(PAGE_GAP_MS);
       const res = await doFetch(String(url).replace(/([?&]pageIndex=)\d+/, '$1' + page), opts);
       if (!res.ok) return res; // a 429 or an error on any page is handled by the extension code like on a normal read
       let pj; try { pj = JSON.parse(await res.text()); } catch { break; }
@@ -62,19 +61,30 @@ export function createItemsService(ctx, { fetchImpl, fetchGiven = !!fetchImpl, n
     let r = runtimes.get(userId);
     if (r) return r;
     const row = await store.findOne('itemData', { userId });
-    r = { data: clone(row?.data) || {}, shared: {}, bots: {}, saving: Promise.resolve(), hasRow: !!row };
+    r = { data: clone(row?.data) || {}, shared: {}, bots: {}, hasRow: !!row };
     runtimes.set(userId, r);
     return r;
   }
   // A small summary is saved next to the big data, so the scheduler reads only this (who is Live and how often) and not every account's full data.
-  const liveOf = (data) => Object.fromEntries(KINDS.map((kind) => { const c = data?.[KEY[kind]('itemPricing')]; return [kind, { on: !!c && c.mode === 'live', runSeconds: c ? E.mergeConfig(c).runSeconds : 0 }]; }));
+  // "sync" is the background sync of the list (its own switch and seconds, apart from pricing): who syncs and how often.
+  const liveOf = (data) => Object.fromEntries(KINDS.map((kind) => { const c = data?.[KEY[kind]('itemPricing')]; const m = E.mergeConfig(c); return [kind, { on: !!c && c.mode === 'live', runSeconds: c ? m.runSeconds : 0, sync: m.listOn, syncSeconds: m.listSeconds }]; }));
+  // Saves are joined: the sync writes every few seconds, so several changes that arrive while a save runs become ONE next save.
   const persist = (userId, r) => {
-    r.saving = r.saving.then(async () => {
-      const live = liveOf(r.data);
-      if (r.hasRow) await store.update('itemData', { userId }, { data: r.data, live });
-      else { await store.insert('itemData', { userId, data: r.data, live }); r.hasRow = true; }
-    }).catch((e) => console.error('[items] save failed:', e?.message));
-    return r.saving;
+    r.dirty = true;
+    if (!r.flushing) {
+      r.flushing = (async () => {
+        while (r.dirty) {
+          r.dirty = false;
+          try {
+            const live = liveOf(r.data);
+            if (r.hasRow) await store.update('itemData', { userId }, { data: r.data, live });
+            else { await store.insert('itemData', { userId, data: r.data, live }); r.hasRow = true; }
+          } catch (e) { console.error('[items] save failed:', e?.message); }
+        }
+        r.flushing = null;
+      })();
+    }
+    return r.flushing;
   };
 
   async function creds(userId) {
@@ -139,6 +149,7 @@ export function createItemsService(ctx, { fetchImpl, fetchGiven = !!fetchImpl, n
     return {
       priceBy: d[k('itemPriceBy')] === 'cheapest' ? 'cheapest' : 'recommended',
       priceNext, nextRun: cfg.mode === 'live' ? (nextAt.get(`${userId}:${kind}`) || null) : null,
+      nextSync: cfg.listOn ? (syncNext.get(`${userId}:${kind}`) || null) : null,
       config: cfg, items: cache ? cache.items : [], listedAt: cache ? cache.at : null,
       runtime: d[k('itemRuntime')] || {}, log: (d[k('itemLog')] || []).slice(0, 100),
       status: {
@@ -158,6 +169,7 @@ export function createItemsService(ctx, { fetchImpl, fetchGiven = !!fetchImpl, n
     const next = E.mergeConfig({ ...incoming, mode: cur.mode });
     r.data[k('itemPricing')] = next;
     await persist(userId, r);
+    syncAgain();
     return next;
   }
 
@@ -223,5 +235,39 @@ export function createItemsService(ctx, { fetchImpl, fetchGiven = !!fetchImpl, n
     }
   }
 
-  return { view, saveConfig, setPriceBy, setMode, refresh, op, clearLog, runDue, bot, get, E, NAMES };
+  // ---- the background sync: reads the list on its own, whatever the pricing mode is (Off, Dry or Live) ----
+  // Pricing and sync do not wait for each other: reads skip the write queue and the pause between writes, and each has its own
+  // timer, its own 429 rest (60 s, reading only) and its own log line. Only a locked account (no access, no keys) is skipped.
+  let syncRows = [], syncRowsAt = 0;
+  const syncNext = new Map(); // `${userId}:${kind}` -> time
+  async function syncDue() {
+    if (now() - syncRowsAt > 10_000) {
+      syncRowsAt = now();
+      const rows = await store.find('itemData', {}, { limit: 100000, fields: ['userId', 'live'] });
+      syncRows = [];
+      for (let row of rows) {
+        if (!row.live || !row.live.items || row.live.items.sync === undefined) { // saved before the sync summary existed
+          const full = await store.findOne('itemData', { userId: row.userId });
+          if (!full) continue;
+          row = { userId: full.userId, live: liveOf(full.data) };
+          await store.update('itemData', { userId: row.userId }, { live: row.live });
+        }
+        syncRows.push(row);
+      }
+    }
+    for (const row of syncRows) {
+      for (const kind of KINDS) {
+        const s = row.live[kind];
+        if (!s || s.sync === false) continue;
+        const id = `${row.userId}:${kind}`;
+        if (now() < (syncNext.get(id) || 0)) continue;
+        syncNext.set(id, now() + (s.syncSeconds || 5) * 1000); // start to start
+        // not awaited: a slow account never holds up the others
+        (async () => { if (await lockReason(row.userId, kind)) { syncNext.set(id, now() + 30_000); return; } await (await bot(row.userId, kind)).refreshList(); })().catch((e) => console.error('[items] sync failed:', e?.message));
+      }
+    }
+  }
+  const syncAgain = () => { syncRowsAt = 0; }; // a saved setting is picked up at the next tick
+
+  return { view, syncDue, saveConfig, setPriceBy, setMode, refresh, op, clearLog, runDue, bot, get, E, NAMES };
 }

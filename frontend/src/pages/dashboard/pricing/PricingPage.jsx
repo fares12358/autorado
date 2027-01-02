@@ -64,7 +64,7 @@ export default function PricingPage({ kind, view = 'list' }) {
 
   const fail = (e) => setErr(messageFor(errorCode(e)));
   const load = useCallback(async () => { try { const r = await api.get(url); setD(r.data); } catch (e) { fail(e); } }, [url]);
-  useEffect(() => { setD(null); setDraft(null); load(); const t = setInterval(load, 10000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { setD(null); setDraft(null); load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [load]);
 
   const call = async (name, fn) => {
     setBusy(name); setErr(''); setNote('');
@@ -76,7 +76,7 @@ export default function PricingPage({ kind, view = 'list' }) {
   const dirty = !!draft && JSON.stringify(draft) !== JSON.stringify(d?.config);
   const edit = (fn) => setDraft((x) => { const c = clone(x || d.config); fn(c); return c; });
   const editItem = (id, patch) => edit((c) => { c.items[id] = { ...(c.items[id] || { auto: true, on: true, floor: null, ceiling: null, step: 0.01 }), ...patch }; });
-  const normal = (c) => { Object.values(c.items).forEach((it) => { ['floor', 'ceiling', 'step'].forEach((k) => { it[k] = num(it[k]); }); }); ['runSeconds', 'listMinutes'].forEach((k) => { c[k] = num(c[k]); }); return c; };
+  const normal = (c) => { Object.values(c.items).forEach((it) => { ['floor', 'ceiling', 'step'].forEach((k) => { it[k] = num(it[k]); }); }); ['runSeconds', 'listSeconds'].forEach((k) => { c[k] = num(c[k]); }); return c; };
   const save = async () => {
     for (const [id, it] of Object.entries(cfg.items)) if (it.auto && !(num(it.step) >= 0.01)) return setErr(`The step must be at least 0.01 (${(items.find((x) => x.id === id) || {}).title || id})`);
     const r = await call('save', () => api.put(`${url}/config`, { config: normal(clone(cfg)) }));
@@ -125,7 +125,8 @@ export default function PricingPage({ kind, view = 'list' }) {
       if (st.backoff) return ['hold', `Holding until ${clock(st.backoff.until)}`, 'Eldorado asked the bot to slow down. Prices wait.'];
       return ['wait', d.nextRun ? `Waiting for the next check at ${clock(d.nextRun)}` : 'Waiting for the next check', `Checks every ${cfg.runSeconds >= 60 && cfg.runSeconds % 60 === 0 ? `${cfg.runSeconds / 60} min` : `${cfg.runSeconds} s`}.`];
     }
-    return ['wait', live && d.nextRun ? `Waiting for the next read at ${clock(d.nextRun)}` : 'Waiting for the next read', live ? 'The list refreshes when a check runs.' : 'Press Refresh to read your list.'];
+    if (cfg.listOn === false) return ['wait', 'Background sync is Off', 'Press Refresh to read your list.'];
+    return ['wait', d.nextSync ? `Next sync at ${clock(d.nextSync)}` : 'Waiting for the next sync', `The list syncs every ${cfg.listSeconds || 5} s, also when auto pricing is Off.`];
   })();
   const BS_TONE = { run: 'text-ok', wait: 'text-mut', hold: 'text-warn' };
 
@@ -247,8 +248,8 @@ export default function PricingPage({ kind, view = 'list' }) {
         <section className="rounded-xl border border-line bg-card px-4">
           <SetRow title="Price type" help="Recommended follows the first seller in Eldorado's own list. Cheapest follows the seller with the lowest price. Both stay above your floor. Saves at once."><Seg label="Price type" value={d.priceBy || 'recommended'} onChange={(v) => call('priceBy', () => api.put(`${url}/price-by`, { by: v }))} options={[['recommended', 'Recommended'], ['cheapest', 'Cheapest']]} /></SetRow>
           <SetRow title="Bot runs every" help="Seconds between checks (30 to 300)."><NumberInput label="Seconds" step="1" value={cfg.runSeconds} onChange={(v) => edit((c) => { c.runSeconds = v; })} /></SetRow>
-          <SetRow title={`Keep ${W.My} up to date`} help="Reads your list in the background."><Switch label="Keep list up to date" on={cfg.listOn !== false} onChange={(v) => edit((c) => { c.listOn = v; })} /></SetRow>
-          <SetRow title="Refresh every (minutes)" help="1 to 5."><NumberInput label="Minutes" step="1" value={cfg.listMinutes} onChange={(v) => edit((c) => { c.listMinutes = v; })} /></SetRow>
+          <SetRow title={`Keep ${W.My} up to date`} help="Reads your list in the background, also when auto pricing is Off."><Switch label="Keep list up to date" on={cfg.listOn !== false} onChange={(v) => edit((c) => { c.listOn = v; })} /></SetRow>
+          <SetRow title="Refresh every (seconds)" help="5 to 300."><NumberInput label="Seconds" step="1" value={cfg.listSeconds} onChange={(v) => edit((c) => { c.listSeconds = v; })} /></SetRow>
           <SetRow title="Raise prices" help="Raise a price when the other sellers raise theirs. Off means the bot only lowers."><Switch label="Raise prices" on={!!cfg.raise} onChange={(v) => edit((c) => { c.raise = v; })} /></SetRow>
           <SetRow title="Stop on error" help="A failed price change switches auto pricing off."><Switch label="Stop on error" on={cfg.stopOnError !== false} onChange={(v) => edit((c) => { c.stopOnError = v; })} /></SetRow>
         </section>

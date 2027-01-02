@@ -163,3 +163,37 @@ test('top-up pictures: the pack picture link is put where the page looks for the
   assert.equal(r.status, 200);
   assert.equal(r.body.items[0].image, 'https://assetsdelivery.eldorado.gg/v7/_assets_/attributes/v2/fortnite-v-bucks/Fortnite-1K.png?w=150&h=150');
 });
+
+test('sync reads the list on its own with pricing Off, with no pause, and pricing Live is not held up by it', async () => {
+  const { c, w, user } = await setup('i-sync@example.com');
+  await app.store.delete('itemData', {}); // only this account may sync in this test
+  assert.equal((await c.post('/api/me/pricing/items/refresh')).status, 200); // creates the account's data row
+  const before = w.calls.length;
+  await app.ctx.items.syncDue();
+  await new Promise((r) => setTimeout(r, 50));
+  assert.ok(w.calls.length > before, 'the list was read in the background although pricing is Off');
+  assert.equal((await c.get('/api/me/pricing/items')).body.config.mode, 'off');
+  assert.equal(w.puts.length, 0); // sync never writes
+  // the switch Off stops it
+  const v = (await c.get('/api/me/pricing/items')).body;
+  assert.equal(v.config.listSeconds, 5);
+  await c.put('/api/me/pricing/items/config', { config: { ...v.config, listOn: false } });
+  w.clock += 60_000;
+  const itemReads = () => w.calls.filter((x) => x[1].startsWith('/api/v1/item-management/me/offers')).length; // top-ups have their own switch
+  const n = itemReads();
+  await app.ctx.items.syncDue();
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(itemReads(), n, 'sync switched Off reads nothing');
+  void user;
+});
+
+test('a 429 on a sync read rests reading for 60 s and pricing is not blocked', async () => {
+  const { c, w } = await setup('i-sync429@example.com');
+  await app.store.delete('itemData', {});
+  await c.post('/api/me/pricing/items/refresh');
+  w.limit = (m, p) => m === 'GET' && p.startsWith('/api/v1/item-management/me/offers?');
+  w.clock += 60_000; await app.ctx.items.syncDue(); await new Promise((r) => setTimeout(r, 50));
+  const v = (await c.get('/api/me/pricing/items')).body;
+  assert.ok(v.status.readRest && v.status.readRest.until - w.clock <= 60_000 && v.status.readRest.until > w.clock);
+  assert.equal(v.status.backoff, null); // the write side has no rest
+});
